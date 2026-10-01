@@ -1,3 +1,3 @@
-[submodule "external/daoc-ui-forge"]
-	path = external/daoc-ui-forge
-	url = https://github.com/tokajer/daoc-ui-forge.git
+[submodule "external/daoc-ui-forge-core"]
+	path = external/daoc-ui-forge-core
+	url = https://github.com/tokajer/daoc-ui-forge-core.git

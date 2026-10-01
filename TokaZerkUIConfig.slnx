@@ -11,6 +11,6 @@
     <Project Path="tests/Infrastructure.Tests/Infrastructure.Tests.csproj" />
   </Folder>
   <Folder Name="/external/">
-    <Project Path="external/daoc-ui-forge/src/DaocUiForge.Core/DaocUiForge.Core.csproj" />
+    <Project Path="external/daoc-ui-forge-core/src/DaocUiForge.Core/DaocUiForge.Core.csproj" />
   </Folder>
 </Solution>
