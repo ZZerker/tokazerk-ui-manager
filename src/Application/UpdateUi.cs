@@ -3,7 +3,7 @@ using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Application;
 
-public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, ISettingsRepository settingsRepository, IBackupStore backupStore)
+public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, ISettingsRepository settingsRepository, IBackupStore backupStore, ApplyMapPack applyMapPack)
 {
     public async Task<UpdateUiResult> ExecuteAsync(string customPath, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
     {
@@ -56,6 +56,20 @@ public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefin
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed.Add($"{variant.Kind}: {ex.Message}");
+            }
+        }
+
+        var mapPack = MapPack.FromSetting(settings.Variants.MapSize);
+        if (mapPack != MapPack.Default)
+        {
+            var mapResult = await applyMapPack.ExecuteAsync(customPath, mapPack, progress, ct).ConfigureAwait(false);
+            if (mapResult.Success)
+            {
+                reapplied.Add("Maps");
+            }
+            else
+            {
+                failed.Add($"Maps: {mapResult.Error}");
             }
         }
 

@@ -2,7 +2,6 @@ namespace TokaZerkUIConfig.Domain;
 
 public enum VariantKind
 {
-    MapSize,
     TargetWindow,
     FloatTarget,
 }
@@ -18,15 +17,6 @@ public static class VariantTable
 {
     public static IReadOnlyList<Variant> All { get; } =
     [
-        new Variant(
-            VariantKind.MapSize,
-            "Maps",
-            [
-                new VariantChoice(VariantChoice.DEFAULT_ID, "Default", null),
-                new VariantChoice("large", "Large", "Maps_large"),
-                new VariantChoice("small", "Small", "Maps_small"),
-            ],
-            ["Warmap", "regions.dat"]),
         new Variant(
             VariantKind.TargetWindow,
             "custom2_window.xml",

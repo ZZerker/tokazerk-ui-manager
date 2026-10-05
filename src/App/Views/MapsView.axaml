@@ -3,58 +3,78 @@
              xmlns:vm="using:TokaZerkUIConfig.App.ViewModels"
              x:Class="TokaZerkUIConfig.App.Views.MapsView"
              x:DataType="vm:MapsViewModel">
-  <StackPanel Margin="16">
-    <TextBlock Text="{Binding Title}"
-               FontSize="14"
-               FontWeight="Bold"
-               Margin="0,0,0,8" />
+  <ScrollViewer HorizontalScrollBarVisibility="Auto">
+    <StackPanel Margin="16">
+      <TextBlock Text="{Binding Title}"
+                 FontSize="14"
+                 FontWeight="Bold"
+                 Margin="0,0,0,8" />
 
-    <TextBlock Text="Map size"
-               Foreground="{DynamicResource TextSecondaryBrush}"
-               Margin="0,0,0,8" />
+      <StackPanel Orientation="Horizontal" Spacing="32">
+        <StackPanel>
+          <TextBlock Text="Size"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     Margin="0,0,0,8" />
+          <ItemsControl ItemsSource="{Binding SizeChoices}"
+                        AutomationProperties.Name="Map size">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:MapPackChoiceViewModel">
+                <RadioButton Content="{Binding Label}"
+                             GroupName="MapPackSize"
+                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
 
-    <ItemsControl ItemsSource="{Binding Choices}"
-                  AutomationProperties.Name="Map size">
-      <ItemsControl.ItemsPanel>
-        <ItemsPanelTemplate>
-          <StackPanel Orientation="Horizontal" />
-        </ItemsPanelTemplate>
-      </ItemsControl.ItemsPanel>
-      <ItemsControl.ItemTemplate>
-        <DataTemplate DataType="vm:VariantChoiceRowViewModel">
-          <StackPanel Width="150" Margin="0,0,12,0">
-            <Border Width="150"
-                    Height="230"
-                    BorderBrush="#1AFFFFFF"
-                    BorderThickness="1">
-              <Image Source="{Binding Thumbnail}"
-                     Stretch="Uniform"
-                     RenderOptions.BitmapInterpolationMode="None" />
-            </Border>
-            <RadioButton Content="{Binding Label}"
-                         GroupName="MapSize"
-                         IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                         Margin="0,8,0,0" />
-            <TextBlock Text="{Binding Error}"
-                       IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
-                       TextWrapping="Wrap"
-                       FontSize="11"
-                       Foreground="#E06C6C"
-                       Margin="0,4,0,0" />
-          </StackPanel>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+        <StackPanel>
+          <TextBlock Text="Labels"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     Margin="0,0,0,8" />
+          <ItemsControl ItemsSource="{Binding LabelChoices}"
+                        AutomationProperties.Name="Map labels">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:MapPackChoiceViewModel">
+                <RadioButton Content="{Binding Label}"
+                             GroupName="MapPackLabels"
+                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
 
-    <TextBlock Text="Loading maps..."
-               IsVisible="{Binding IsLoading}"
-               Foreground="{DynamicResource TextSecondaryBrush}"
-               FontSize="11"
-               Margin="0,8,0,0" />
-    <TextBlock Text="{Binding Error}"
-               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
-               TextWrapping="Wrap"
-               Foreground="#E06C6C"
-               Margin="0,8,0,0" />
-  </StackPanel>
+      <TextBlock Text="Camelot Hills"
+                 Foreground="{DynamicResource TextSecondaryBrush}"
+                 Margin="0,16,0,8" />
+      <Border BorderBrush="#1AFFFFFF"
+              BorderThickness="1"
+              HorizontalAlignment="Left"
+              IsVisible="{Binding !IsPreviewUnavailable}">
+        <Image Source="{Binding Preview}"
+               Stretch="None"
+               RenderOptions.BitmapInterpolationMode="None" />
+      </Border>
+      <TextBlock Text="Preview not available"
+                 IsVisible="{Binding IsPreviewUnavailable}"
+                 Foreground="{DynamicResource TextSecondaryBrush}"
+                 FontSize="11" />
+
+      <TextBlock Text="Loading maps..."
+                 IsVisible="{Binding IsLoading}"
+                 Foreground="{DynamicResource TextSecondaryBrush}"
+                 FontSize="11"
+                 Margin="0,8,0,0" />
+      <ProgressBar Minimum="0"
+                   Maximum="1"
+                   Value="{Binding ApplyProgress}"
+                   IsVisible="{Binding IsApplying}"
+                   Margin="0,8,0,0" />
+      <TextBlock Text="{Binding Error}"
+                 IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 TextWrapping="Wrap"
+                 Foreground="#E06C6C"
+                 Margin="0,8,0,0" />
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

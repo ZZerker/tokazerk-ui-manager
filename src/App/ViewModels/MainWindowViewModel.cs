@@ -14,6 +14,7 @@ public partial class MainWindowViewModel(
     UpdatesViewModel updates,
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
+    ApplyMapPack applyMapPack,
     IToolConfigStore toolConfigStore) : ObservableObject
 {
     private int selectionRevision;
@@ -32,11 +33,16 @@ public partial class MainWindowViewModel(
     private string statusText = "No custom UI is installed";
 
     [ObservableProperty]
+    private string windowTitle = ManagerTitle;
+
+    private static string ManagerTitle => $"TokaZerk UI Manager {AppVersion.Display}";
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
     private bool hasUnsavedChanges;
 
-    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, windows, updates];
+    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, updates];
 
     public async Task InitializeAsync(CancellationToken ct)
     {
@@ -61,15 +67,24 @@ public partial class MainWindowViewModel(
         }
 
         var appliedSelectionRevision = this.selectionRevision;
-        var mapChoiceId = maps.SelectedChoiceId;
+        var mapPack = maps.SelectedPack;
         var targetWindowChoiceId = windows.SelectedTargetWindowId;
         var floatTargetChoiceId = windows.SelectedFloatTargetId;
 
-        var mapResult = await applyVariant.ExecuteAsync(
-            this.InstallPath,
-            VariantKind.MapSize,
-            mapChoiceId,
-            ct);
+        maps.ApplyProgress = 0;
+        maps.IsApplying = true;
+        ApplyResult mapResult;
+        try
+        {
+            // Progress<T> marshals to the UI thread's SynchronizationContext.
+            var progress = new Progress<double>(p => maps.ApplyProgress = p);
+            mapResult = await applyMapPack.ExecuteAsync(this.InstallPath, mapPack, progress, ct);
+        }
+        finally
+        {
+            maps.IsApplying = false;
+        }
+
         var targetWindowResult = await applyVariant.ExecuteAsync(
             this.InstallPath,
             VariantKind.TargetWindow,
@@ -81,7 +96,7 @@ public partial class MainWindowViewModel(
             floatTargetChoiceId,
             ct);
 
-        maps.Error = mapResult.Success ? null : mapResult.Error ?? "Could not apply the map size";
+        maps.Error = mapResult.Success ? null : mapResult.Error ?? "Could not apply the map pack";
 
         var windowErrors = new[] { targetWindowResult, floatTargetResult }
             .Where(result => !result.Success)
@@ -225,6 +240,8 @@ public partial class MainWindowViewModel(
 
     private async Task RefreshSectionsAsync(CancellationToken ct)
     {
+        this.WindowTitle = ManagerTitle;
+
         var customPath = this.InstallPath;
         if (customPath is null)
         {
@@ -234,6 +251,11 @@ public partial class MainWindowViewModel(
 
         var state = await loadCurrentState.ExecuteAsync(customPath, ct);
         install.Load(state);
+
+        if (state.InstalledUi is { Kind: InstalledUiKind.TokaZerk, Version: not null })
+        {
+            this.WindowTitle = $"{ManagerTitle} · UI {state.InstalledUi.Version}";
+        }
 
         if (state.IdentityError is not null)
         {
@@ -259,8 +281,9 @@ public partial class MainWindowViewModel(
         this.StatusText = customPath;
 
         await maps.LoadAsync(customPath, state, ct);
-        fonts.Load(customPath, state);
+        // Windows first: the scene render started by fonts.Load reads the selected variants.
         windows.Load(state);
+        fonts.Load(customPath, state);
     }
 
     private void DisableConfigurationSections(string statusText)

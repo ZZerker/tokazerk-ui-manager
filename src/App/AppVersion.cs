@@ -1,3 +1,4 @@
+using System.Reflection;
 using TokaZerkUIConfig.Domain;
 
 namespace TokaZerkUIConfig.App;
@@ -5,6 +6,11 @@ namespace TokaZerkUIConfig.App;
 internal static class AppVersion
 {
     public static SemVer Current { get; } = FromAssembly();
+
+    // The informational version keeps the -beta.N suffix that Version drops; the +commit part is cut.
+    public static string Display { get; } =
+        typeof(AppVersion).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? Current.ToString();
 
     public static string Rid => System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier;
 

@@ -16,29 +16,42 @@ public class UpdateUiTests
             settingsRepository,
             new StubPreviewRenderer());
 
+    private static ApplyMapPack BuildApplyMapPack(StubSettingsRepository settingsRepository, StubMapPackStore mapPackStore) =>
+        new(
+            new StubReleaseSource
+            {
+                ReleaseByRepo = { [ReleaseRepositories.MAPS_REPO] = new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", "daoc-ui-maps-256-labels.zip", "https://example.test/maps.zip", "") },
+            },
+            new StubUiArchiveStore(),
+            mapPackStore,
+            settingsRepository);
+
     [Fact]
     public async Task ReappliesSavedFontsAndVariantsAndClearsBackupFirst()
     {
         var savedSettings = UiSettings.Default with
         {
             Fonts = FontSettings.Default.With(FontTier.Large, FontTierInfo.DefaultPx(FontTier.Large) + 4),
-            Variants = new VariantSelection(MapSize: "large"),
+            Variants = new VariantSelection(TargetWindow: "purple", MapSize: "256-labels"),
         };
         var settingsRepository = new StubSettingsRepository { Stored = savedSettings };
         var fontDefinitionStore = new StubFontDefinitionStore();
         var variantStore = new StubVariantStore();
         var backupStore = new StubBackupStore();
-        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore);
+        var mapPackStore = new StubMapPackStore();
+        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore, BuildApplyMapPack(settingsRepository, mapPackStore));
 
         var result = await useCase.ExecuteAsync("custom", Release, null, CancellationToken.None);
 
         Assert.True(result.Install.Success);
         Assert.True(backupStore.Cleared);
         Assert.Contains("Fonts", result.Reapplied);
-        Assert.Contains("MapSize", result.Reapplied);
+        Assert.Contains("TargetWindow", result.Reapplied);
+        Assert.Contains("Maps", result.Reapplied);
+        Assert.Equal(1, mapPackStore.Applied.Count);
         Assert.Equal(savedSettings.Fonts, fontDefinitionStore.LastWritten);
         Assert.Single(variantStore.Applied);
-        Assert.Equal("large", variantStore.Applied[0].Choice.Id);
+        Assert.Equal("purple", variantStore.Applied[0].Choice.Id);
     }
 
     [Fact]
@@ -47,18 +60,19 @@ public class UpdateUiTests
         var savedSettings = UiSettings.Default with
         {
             Fonts = FontSettings.Default.With(FontTier.Large, FontTierInfo.DefaultPx(FontTier.Large) + 4),
-            Variants = new VariantSelection(MapSize: "large"),
+            Variants = new VariantSelection(TargetWindow: "purple", MapSize: "256-labels"),
         };
         var settingsRepository = new StubSettingsRepository { Stored = savedSettings };
         var fontDefinitionStore = new StubFontDefinitionStore();
         var variantStore = new ThrowingVariantStore();
         var backupStore = new StubBackupStore();
-        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore);
+        var mapPackStore = new StubMapPackStore();
+        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore, BuildApplyMapPack(settingsRepository, mapPackStore));
 
         var result = await useCase.ExecuteAsync("custom", Release, null, CancellationToken.None);
 
         Assert.Contains("Fonts", result.Reapplied);
-        Assert.Contains(result.Failed, f => f.StartsWith("MapSize", StringComparison.Ordinal));
+        Assert.Contains(result.Failed, f => f.StartsWith("TargetWindow", StringComparison.Ordinal));
     }
 
     private sealed class ThrowingVariantStore : IVariantStore

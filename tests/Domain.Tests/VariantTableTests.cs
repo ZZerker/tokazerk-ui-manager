@@ -6,22 +6,9 @@ namespace TokaZerkUIConfig.Domain.Tests;
 public class VariantTableTests
 {
     [Fact]
-    public void All_HasExactlyThreeVariants()
+    public void All_HasExactlyTwoVariants()
     {
-        Assert.Equal(3, VariantTable.All.Count);
-    }
-
-    [Fact]
-    public void MapSize_HasExpectedShape()
-    {
-        var variant = VariantTable.Get(VariantKind.MapSize);
-
-        Assert.Equal("Maps", variant.TargetPath);
-        Assert.Equal(["Warmap", "regions.dat"], variant.Preserve);
-        Assert.Equal(3, variant.Choices.Count);
-        Assert.Contains(variant.Choices, c => c is { Id: "large", SourcePath: "Maps_large" });
-        Assert.Contains(variant.Choices, c => c is { Id: "small", SourcePath: "Maps_small" });
-        Assert.Contains(variant.Choices, c => c is { Id: "default", SourcePath: null });
+        Assert.Equal(2, VariantTable.All.Count);
     }
 
     [Fact]

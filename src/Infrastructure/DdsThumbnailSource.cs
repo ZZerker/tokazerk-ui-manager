@@ -44,6 +44,11 @@ public sealed class DdsThumbnailSource(IFileSystem fileSystem) : IMapThumbnailSo
         }
 
         ct.ThrowIfCancellationRequested();
+        return DecodePng(ddsBytes, ddsPath);
+    }
+
+    public static byte[] DecodePng(byte[] ddsBytes, string ddsPath)
+    {
         ValidateDds(ddsBytes, ddsPath);
 
         try

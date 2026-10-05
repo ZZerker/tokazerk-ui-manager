@@ -27,7 +27,7 @@ public class JsonSettingsRepositoryTests
         var repository = new JsonSettingsRepository(fileSystem);
         var settings = new UiSettings(
             FontSettings.Default.With(FontTier.Large, 14),
-            new VariantSelection(MapSize: "large"));
+            new VariantSelection(MapSize: "256-nolabels"));
 
         await repository.SaveAsync("custom", settings, CancellationToken.None);
         var loaded = await repository.LoadAsync("custom", CancellationToken.None);
@@ -64,7 +64,7 @@ public class JsonSettingsRepositoryTests
         var settings = await repository.LoadAsync("custom", CancellationToken.None);
 
         Assert.NotNull(settings);
-        Assert.Equal("default", settings!.Variants.MapSize);
+        Assert.Equal(MapPack.Default.Id, settings!.Variants.MapSize);
     }
 
     [Fact]
@@ -97,6 +97,6 @@ public class JsonSettingsRepositoryTests
 
         Assert.NotNull(settings);
         Assert.Equal(14, settings!.Fonts.Large);
-        Assert.Equal("large", settings.Variants.MapSize);
+        Assert.Equal(MapPack.DEFAULT_ID, settings.Variants.MapSize);
     }
 }

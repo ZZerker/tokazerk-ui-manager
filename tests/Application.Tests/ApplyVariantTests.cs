@@ -12,7 +12,7 @@ public class ApplyVariantTests
         var settingsRepository = new StubSettingsRepository();
         var useCase = new ApplyVariant(variantStore, settingsRepository);
 
-        var result = await useCase.ExecuteAsync("custom", VariantKind.MapSize, "does-not-exist", CancellationToken.None);
+        var result = await useCase.ExecuteAsync("custom", VariantKind.TargetWindow, "does-not-exist", CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.NotNull(result.Error);
@@ -26,10 +26,10 @@ public class ApplyVariantTests
         var settingsRepository = new StubSettingsRepository();
         var useCase = new ApplyVariant(variantStore, settingsRepository);
 
-        var result = await useCase.ExecuteAsync("custom", VariantKind.MapSize, "large", CancellationToken.None);
+        var result = await useCase.ExecuteAsync("custom", VariantKind.TargetWindow, "purple", CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Single(variantStore.Applied);
-        Assert.Equal("large", settingsRepository.Stored?.Variants.MapSize);
+        Assert.Equal("purple", settingsRepository.Stored?.Variants.TargetWindow);
     }
 }

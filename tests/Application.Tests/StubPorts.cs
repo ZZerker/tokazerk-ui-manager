@@ -81,10 +81,13 @@ internal sealed class StubReleaseSource : IReleaseSource
     public List<(string Url, string DestinationFile)> Downloads { get; } = [];
     public List<string> Calls { get; } = [];
     public List<bool> IncludePreReleaseRequests { get; } = [];
+    public List<Func<string, bool>> Filters { get; } = [];
+    public Exception? DownloadException { get; set; }
 
     public Task<ReleaseInfo?> GetLatestAsync(string owner, string repo, bool includePreReleases, Func<string, bool> assetFilter, CancellationToken ct)
     {
         this.IncludePreReleaseRequests.Add(includePreReleases);
+        this.Filters.Add(assetFilter);
         return Task.FromResult(this.ReleaseByRepo.GetValueOrDefault(repo));
     }
 
@@ -92,7 +95,7 @@ internal sealed class StubReleaseSource : IReleaseSource
     {
         this.Downloads.Add((url, destinationFile));
         this.Calls.Add("Download");
-        return Task.CompletedTask;
+        return this.DownloadException is null ? Task.CompletedTask : throw this.DownloadException;
     }
 }
 
@@ -134,7 +137,10 @@ internal sealed class StubPreviewRenderer : IUiPreviewRenderer
 {
     public int InvalidateCalls { get; private set; }
 
-    public Task<PreviewImage> RenderAsync(string customPath, string windowId, FontSettings settings, CancellationToken ct) =>
+    public Task<PreviewImage> RenderAsync(string customPath, string windowId, FontSettings settings, VariantSelection variants, CancellationToken ct) =>
+        throw new NotSupportedException();
+
+    public Task<ScenePreview> RenderSceneAsync(string customPath, FontSettings fonts, VariantSelection variants, CancellationToken ct) =>
         throw new NotSupportedException();
 
     public void Invalidate()
@@ -155,5 +161,24 @@ internal sealed class StubBackupStore : IBackupStore
     {
         this.Cleared = true;
         return Task.CompletedTask;
+    }
+}
+
+internal sealed class StubMapPackStore : IMapPackStore
+{
+    public List<string> Applied { get; } = [];
+    public int RestoreCalls { get; private set; }
+    public bool RestoreResult { get; set; }
+
+    public Task ApplyAsync(string customPath, string zipPath, CancellationToken ct)
+    {
+        this.Applied.Add(zipPath);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> RestoreDefaultAsync(string customPath, CancellationToken ct)
+    {
+        this.RestoreCalls++;
+        return Task.FromResult(this.RestoreResult);
     }
 }

@@ -63,4 +63,32 @@ public class FontSettingsTests
 
         Assert.Equal(16, settings.Get(FontTier.XLarge));
     }
+
+    [Fact]
+    public void WithLinkedTiers_KeepsDefaultsUnchanged()
+    {
+        Assert.Equal(FontSettings.Default, FontSettings.Default.WithLinkedTiers());
+    }
+
+    [Fact]
+    public void WithLinkedTiers_FollowsLargeAndChatSmall()
+    {
+        var settings = FontSettings.Default with { Large = 13, ChatSmall = 12 };
+
+        var linked = settings.WithLinkedTiers();
+
+        Assert.Equal(15, linked.XLarge);
+        Assert.Equal(15, linked.ChatLarge);
+    }
+
+    [Fact]
+    public void WithLinkedTiers_ClampsAtMaximum()
+    {
+        var settings = FontSettings.Default with { Large = FontTierInfo.MAX_PX, ChatSmall = FontTierInfo.MAX_PX };
+
+        var linked = settings.WithLinkedTiers();
+
+        Assert.Equal(FontTierInfo.MAX_PX, linked.XLarge);
+        Assert.Equal(FontTierInfo.MAX_PX, linked.ChatLarge);
+    }
 }

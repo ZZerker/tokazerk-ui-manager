@@ -3,7 +3,7 @@ using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Application;
 
-public sealed class ResetAll(IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, ISettingsRepository settingsRepository)
+public sealed class ResetAll(IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, IMapPackStore mapPackStore, ISettingsRepository settingsRepository)
 {
     public async Task<ApplyResult> ExecuteAsync(string customPath, CancellationToken ct)
     {
@@ -16,6 +16,8 @@ public sealed class ResetAll(IFontDefinitionStore fontDefinitionStore, IVariantS
                 var defaultChoice = variant.Choices.First(c => c.Id == VariantChoice.DEFAULT_ID);
                 await variantStore.ApplyAsync(customPath, variant, defaultChoice, ct).ConfigureAwait(false);
             }
+
+            await mapPackStore.RestoreDefaultAsync(customPath, ct).ConfigureAwait(false);
 
             await settingsRepository.SaveAsync(customPath, UiSettings.Default, ct).ConfigureAwait(false);
 

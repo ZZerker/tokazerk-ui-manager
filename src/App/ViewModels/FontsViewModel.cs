@@ -1,5 +1,7 @@
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using TokaZerkUIConfig.Application;
 using TokaZerkUIConfig.Domain;
 using TokaZerkUIConfig.Domain.Ports;
@@ -10,42 +12,90 @@ public sealed partial class FontsViewModel : SectionViewModel
 {
     private const int RENDER_DEBOUNCE_MS = 150;
 
+    private static readonly Uri SceneBackgroundUri = new("avares://TokaZerkUIManager/Assets/scene_background.png");
+
     private readonly IUiPreviewRenderer previewRenderer;
+    private IReadOnlyList<SceneWindowBounds> sceneBounds = [];
     private bool loading;
     private string? loadError;
     private string? tierOrderMessage;
     private string? renderError;
     private CancellationTokenSource? renderCts;
 
-    public FontsViewModel(IUiPreviewRenderer previewRenderer)
+    public FontsViewModel(IUiPreviewRenderer previewRenderer, WindowsViewModel windowOptions)
     {
         this.previewRenderer = previewRenderer;
+        this.WindowOptions = windowOptions;
         this.IsEnabled = false;
+        windowOptions.SelectionChanged += (_, _) => this.RequestRender();
+
+        if (AssetLoader.Exists(SceneBackgroundUri))
+        {
+            using var stream = AssetLoader.Open(SceneBackgroundUri);
+            this.SceneBackground = new Bitmap(stream);
+        }
 
         this.Tiers =
         [
             new FontTierRowViewModel(FontTier.Small, "Small", this.OnRowChanged),
             new FontTierRowViewModel(FontTier.Medium, "Medium", this.OnRowChanged),
             new FontTierRowViewModel(FontTier.Large, "Large", this.OnRowChanged),
-            new FontTierRowViewModel(FontTier.XLarge, "X-Large", this.OnRowChanged),
-            new FontTierRowViewModel(FontTier.ChatSmall, "Chat small", this.OnRowChanged),
-            new FontTierRowViewModel(FontTier.ChatLarge, "Chat large", this.OnRowChanged)
+            new FontTierRowViewModel(FontTier.ChatSmall, "Chat", this.OnRowChanged)
         ];
     }
 
-    public override string Title => "Fonts";
+    public override string Title => "Fonts & Windows";
 
     public IReadOnlyList<FontTierRowViewModel> Tiers { get; }
 
-    public IReadOnlyList<PreviewWindow> Windows => PreviewWindows.All;
+    public WindowsViewModel WindowOptions { get; }
+
+    public int SceneWidth => SceneLayout.WIDTH;
+
+    public int SceneHeight => SceneLayout.HEIGHT;
+
+    public Bitmap? SceneBackground { get; }
+
+    public VariantSelection Variants => new(
+        TargetWindow: this.WindowOptions.SelectedTargetWindowId,
+        FloatTarget: this.WindowOptions.SelectedFloatTargetId);
 
     [ObservableProperty]
-    private PreviewWindow selectedWindow = PreviewWindows.All[0];
-
-    partial void OnSelectedWindowChanged(PreviewWindow value) => this.RequestRender();
+    private Bitmap? scene;
 
     [ObservableProperty]
-    private Bitmap? preview;
+    [NotifyPropertyChangedFor(nameof(IsZoomed))]
+    private string? zoomedWindowId;
+
+    [ObservableProperty]
+    private string? zoomedLabel;
+
+    [ObservableProperty]
+    private Bitmap? zoomedPreview;
+
+    public bool IsZoomed => this.ZoomedWindowId is not null;
+
+    public void ZoomAt(double x, double y)
+    {
+        var hit = this.sceneBounds.LastOrDefault(b => x >= b.X && x < b.X + b.Width && y >= b.Y && y < b.Y + b.Height);
+        if (hit is null)
+        {
+            return;
+        }
+
+        this.ZoomedWindowId = hit.WindowId;
+        this.ZoomedLabel = PreviewWindows.All.FirstOrDefault(w => w.WindowId == hit.WindowId)?.Label ?? hit.WindowId;
+        this.RequestRender(0);
+    }
+
+    public void CloseZoom()
+    {
+        this.ZoomedWindowId = null;
+        this.ZoomedLabel = null;
+        var old = this.ZoomedPreview;
+        this.ZoomedPreview = null;
+        old?.Dispose();
+    }
 
     [ObservableProperty]
     private string? error;
@@ -66,7 +116,7 @@ public sealed partial class FontsViewModel : SectionViewModel
                 settings = settings.With(row.Tier, row.Px);
             }
 
-            return settings;
+            return settings.WithLinkedTiers();
         }
     }
 
@@ -88,6 +138,26 @@ public sealed partial class FontsViewModel : SectionViewModel
         this.loadError = loadError.Length == 0 ? null : loadError;
         this.Validate();
         this.RequestRender();
+    }
+
+    [RelayCommand]
+    private void ResetFonts()
+    {
+        // One validate and render for the whole reset instead of one per tier.
+        this.loading = true;
+        try
+        {
+            foreach (var row in this.Tiers)
+            {
+                row.SetPx(FontTierInfo.DefaultPx(row.Tier));
+            }
+        }
+        finally
+        {
+            this.loading = false;
+        }
+
+        this.OnRowChanged();
     }
 
     private void OnRowChanged()
@@ -145,20 +215,20 @@ public sealed partial class FontsViewModel : SectionViewModel
         this.Error = text.Length == 0 ? null : text;
     }
 
-    private void RequestRender()
+    private void RequestRender(int delayMs = RENDER_DEBOUNCE_MS)
     {
         this.renderCts?.Cancel();
         this.renderCts?.Dispose();
         var cts = new CancellationTokenSource();
         this.renderCts = cts;
-        _ = this.RenderAsync(cts.Token);
+        _ = this.RenderAsync(delayMs, cts.Token);
     }
 
-    private async Task RenderAsync(CancellationToken ct)
+    private async Task RenderAsync(int delayMs, CancellationToken ct)
     {
         try
         {
-            await Task.Delay(RENDER_DEBOUNCE_MS, ct);
+            await Task.Delay(delayMs, ct);
 
             if (this.CustomPath is null)
             {
@@ -167,7 +237,16 @@ public sealed partial class FontsViewModel : SectionViewModel
 
             this.IsRendering = true;
 
-            var image = await this.previewRenderer.RenderAsync(this.CustomPath, this.SelectedWindow.WindowId, this.Current, ct);
+            var fonts = this.Current;
+            var variants = this.Variants;
+            var zoomId = this.ZoomedWindowId;
+
+            var sceneResult = await this.previewRenderer.RenderSceneAsync(this.CustomPath, fonts, variants, ct);
+            PreviewImage? zoomResult = null;
+            if (zoomId is not null)
+            {
+                zoomResult = await this.previewRenderer.RenderAsync(this.CustomPath, zoomId, fonts, variants, ct);
+            }
 
             // The renderer finishes a render already under way even after cancellation, so discard a stale result here.
             if (ct.IsCancellationRequested)
@@ -175,11 +254,17 @@ public sealed partial class FontsViewModel : SectionViewModel
                 return;
             }
 
-            using var stream = new MemoryStream(image.PngBytes);
-            var bitmap = new Bitmap(stream);
-            var old = this.Preview;
-            this.Preview = bitmap;
-            old?.Dispose();
+            this.sceneBounds = sceneResult.Windows;
+            var oldScene = this.Scene;
+            this.Scene = ToBitmap(sceneResult.PngBytes);
+            oldScene?.Dispose();
+
+            if (zoomResult is not null && this.ZoomedWindowId == zoomId)
+            {
+                var oldZoom = this.ZoomedPreview;
+                this.ZoomedPreview = ToBitmap(zoomResult.PngBytes);
+                oldZoom?.Dispose();
+            }
 
             this.renderError = null;
             this.RefreshError();
@@ -202,5 +287,11 @@ public sealed partial class FontsViewModel : SectionViewModel
                 this.IsRendering = false;
             }
         }
+    }
+
+    private static Bitmap ToBitmap(byte[] pngBytes)
+    {
+        using var stream = new MemoryStream(pngBytes);
+        return new Bitmap(stream);
     }
 }

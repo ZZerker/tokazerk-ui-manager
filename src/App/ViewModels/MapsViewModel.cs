@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using TokaZerkUIConfig.Application;
@@ -8,30 +9,45 @@ namespace TokaZerkUIConfig.App.ViewModels;
 
 public sealed partial class MapsViewModel : SectionViewModel, IDisposable
 {
-    private const string THUMBNAIL_FILE_NAME = "r001.dds";
+    private const string PREVIEW_FILE_NAME = "z000.dds";
+    private const string LABELS_KEY = "labels";
+    private const string NO_LABELS_KEY = "nolabels";
 
     private readonly IMapThumbnailSource thumbnailSource;
-    private readonly Variant mapVariant;
+    private readonly IMapPreviewSource previewSource;
+    private IReadOnlyDictionary<string, byte[]>? previews;
+    private string customPath = string.Empty;
+    private int previewRevision;
     private bool isLoadingSelection;
 
-    public MapsViewModel(IMapThumbnailSource thumbnailSource)
+    public MapsViewModel(IMapThumbnailSource thumbnailSource, IMapPreviewSource previewSource)
     {
         this.thumbnailSource = thumbnailSource;
+        this.previewSource = previewSource;
         this.IsEnabled = false;
-        this.mapVariant = VariantTable.Get(VariantKind.MapSize);
-        this.Choices = this.mapVariant.Choices
-            .Select(choice => new VariantChoiceRowViewModel(choice.Id, choice.Label, this.OnChoiceSelected))
+        this.SizeChoices = MapPackTable.Sizes
+            .Select(size => new MapPackChoiceViewModel(
+                size.ToString(CultureInfo.InvariantCulture),
+                size == MapPack.Default.Size ? $"{size} px (default)" : $"{size} px",
+                this.OnSizeSelected))
             .ToArray();
+        this.LabelChoices =
+        [
+            new MapPackChoiceViewModel(LABELS_KEY, "With labels", this.OnLabelsSelected),
+            new MapPackChoiceViewModel(NO_LABELS_KEY, "Without labels", this.OnLabelsSelected),
+        ];
+        this.SelectPack(MapPack.Default);
     }
 
     public override string Title => "Maps";
 
-    public IReadOnlyList<VariantChoiceRowViewModel> Choices { get; }
+    public IReadOnlyList<MapPackChoiceViewModel> SizeChoices { get; }
+
+    public IReadOnlyList<MapPackChoiceViewModel> LabelChoices { get; }
+
+    public MapPack SelectedPack { get; private set; } = MapPack.Default;
 
     public event EventHandler? SelectionChanged;
-
-    [ObservableProperty]
-    private string selectedChoiceId = VariantChoice.DEFAULT_ID;
 
     [ObservableProperty]
     private string? error;
@@ -39,15 +55,37 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     [ObservableProperty]
     private bool isLoading;
 
+    [ObservableProperty]
+    private Bitmap? preview;
+
+    [ObservableProperty]
+    private bool isPreviewUnavailable;
+
+    [ObservableProperty]
+    private bool isApplying;
+
+    [ObservableProperty]
+    private double applyProgress;
+
     public async Task LoadAsync(string customPath, CurrentState state, CancellationToken ct)
     {
-        this.SelectChoice(state.Settings.Variants.Get(VariantKind.MapSize));
+        this.customPath = customPath;
+        this.SelectPack(MapPack.FromSetting(state.Settings.Variants.MapSize));
         this.Error = state.SettingsError;
 
         this.IsLoading = true;
         try
         {
-            await Task.WhenAll(this.Choices.Select(choice => this.LoadThumbnailAsync(customPath, choice, ct)));
+            try
+            {
+                this.previews ??= await this.previewSource.LoadAsync(ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                this.previews = null;
+            }
+
+            await this.RefreshPreviewAsync(ct);
         }
         finally
         {
@@ -57,63 +95,102 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
 
     public void Dispose()
     {
-        foreach (var choice in this.Choices)
-        {
-            choice.Dispose();
-        }
+        this.Preview?.Dispose();
+        this.Preview = null;
     }
 
-    private async Task LoadThumbnailAsync(string customPath, VariantChoiceRowViewModel row, CancellationToken ct)
+    private async Task RefreshPreviewAsync(CancellationToken ct)
     {
-        row.Error = null;
+        var revision = ++this.previewRevision;
+        var pack = this.SelectedPack;
 
-        var choice = this.mapVariant.Choices.Single(item => item.Id == row.Id);
-        var sourceDirectory = choice.SourcePath ?? this.mapVariant.TargetPath;
-        var ddsPath = Path.Combine(customPath, sourceDirectory, THUMBNAIL_FILE_NAME);
+        byte[]? pngBytes = null;
+        if (this.previews is not null && this.previews.TryGetValue(pack.Id, out var remote))
+        {
+            pngBytes = remote;
+        }
+        else if (pack == MapPack.Default && this.customPath.Length > 0)
+        {
+            try
+            {
+                pngBytes = await this.thumbnailSource.LoadPngAsync(Path.Combine(this.customPath, "Maps", PREVIEW_FILE_NAME), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                pngBytes = null;
+            }
+        }
+
+        if (revision != this.previewRevision)
+        {
+            return;
+        }
+
+        var previous = this.Preview;
+        if (pngBytes is null)
+        {
+            this.Preview = null;
+        }
+        else
+        {
+            using var stream = new MemoryStream(pngBytes, writable: false);
+            this.Preview = new Bitmap(stream);
+        }
+
+        this.IsPreviewUnavailable = pngBytes is null;
+        previous?.Dispose();
+    }
+
+    private void OnSizeSelected(MapPackChoiceViewModel selected)
+    {
+        var size = int.Parse(selected.Key, CultureInfo.InvariantCulture);
+        this.OnPackChanged(this.SelectedPack with { Size = size });
+    }
+
+    private void OnLabelsSelected(MapPackChoiceViewModel selected) =>
+        this.OnPackChanged(this.SelectedPack with { Labels = selected.Key == LABELS_KEY });
+
+    private async void OnPackChanged(MapPack pack)
+    {
+        if (this.isLoadingSelection || pack == this.SelectedPack)
+        {
+            return;
+        }
+
+        this.SelectedPack = pack;
+        this.SelectionChanged?.Invoke(this, EventArgs.Empty);
 
         try
         {
-            var pngBytes = await this.thumbnailSource.LoadPngAsync(ddsPath, ct);
-            using var stream = new MemoryStream(pngBytes, writable: false);
-            var bitmap = new Bitmap(stream);
-            row.ReplaceThumbnail(bitmap);
+            await this.RefreshPreviewAsync(CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            row.ReplaceThumbnail(null);
-            row.Error = ex.Message;
+            this.IsPreviewUnavailable = true;
         }
     }
 
-    private void OnChoiceSelected(VariantChoiceRowViewModel selected)
+    private void SelectPack(MapPack pack)
     {
-        var changed = this.SelectedChoiceId != selected.Id;
-        this.SelectedChoiceId = selected.Id;
-        foreach (var choice in this.Choices)
-        {
-            choice.IsSelected = ReferenceEquals(choice, selected);
-        }
-
-        if (changed && !this.isLoadingSelection)
-        {
-            this.SelectionChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    private void SelectChoice(string choiceId)
-    {
-        var selected = this.Choices.FirstOrDefault(choice => choice.Id == choiceId)
-            ?? this.Choices.Single(choice => choice.Id == VariantChoice.DEFAULT_ID);
-
         this.isLoadingSelection = true;
         try
         {
-            selected.IsSelected = true;
+            this.SelectedPack = pack;
+            var sizeKey = pack.Size.ToString(CultureInfo.InvariantCulture);
+            foreach (var choice in this.SizeChoices)
+            {
+                choice.IsSelected = choice.Key == sizeKey;
+            }
+
+            var labelsKey = pack.Labels ? LABELS_KEY : NO_LABELS_KEY;
+            foreach (var choice in this.LabelChoices)
+            {
+                choice.IsSelected = choice.Key == labelsKey;
+            }
         }
         finally
         {
             this.isLoadingSelection = false;
         }
     }
-
 }

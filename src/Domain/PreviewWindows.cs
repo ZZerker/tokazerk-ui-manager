@@ -10,6 +10,7 @@ public static class PreviewWindows
         new PreviewWindow("Main (new)", "new_summary_window"),
         new PreviewWindow("Group", "new_group_window"),
         new PreviewWindow("Target", "custom2_window"),
+        new PreviewWindow("Float target", "float_target_window"),
         new PreviewWindow("Chat", "chat"),
         new PreviewWindow("Mini stats", "custom6_window"),
         new PreviewWindow("Mini resists", "custom15_window"),

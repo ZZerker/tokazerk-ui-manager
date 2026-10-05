@@ -5,6 +5,8 @@ public static class FontTierInfo
     public const int CLIPPING_MARGIN_PX = 2;
     public const int MIN_PX = 6;
     public const int MAX_PX = 24;
+    public const int XLARGE_OFFSET_PX = 2;
+    public const int CHAT_LARGE_OFFSET_PX = 3;
 
     public static int DefaultPx(FontTier tier) => tier switch
     {

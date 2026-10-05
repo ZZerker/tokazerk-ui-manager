@@ -13,6 +13,38 @@ public class ReleaseRepositoriesTests
     }
 
     [Fact]
+    public void MapsRepositoryConstants()
+    {
+        Assert.Equal("ZZerker", ReleaseRepositories.MAPS_OWNER);
+        Assert.Equal("daoc-ui-maps", ReleaseRepositories.MAPS_REPO);
+    }
+
+    [Fact]
+    public void IsMapPackAsset_MatchesOwnAssetName()
+    {
+        Assert.True(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-256-nolabels.zip", new MapPack(256, false)));
+    }
+
+    [Fact]
+    public void IsMapPackAsset_IgnoresCase()
+    {
+        Assert.True(ReleaseRepositories.IsMapPackAsset("DAOC-UI-MAPS-512-labels.ZIP", MapPack.Default));
+    }
+
+    [Fact]
+    public void IsMapPackAsset_RejectsOtherPack()
+    {
+        Assert.False(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-512-nolabels.zip", MapPack.Default));
+        Assert.False(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-256-labels.zip", MapPack.Default));
+    }
+
+    [Fact]
+    public void IsMapPackAsset_RejectsUiAsset()
+    {
+        Assert.False(ReleaseRepositories.IsMapPackAsset("TokaZerkUI-v1.0.12.zip", MapPack.Default));
+    }
+
+    [Fact]
     public void IsToolAsset_MatchesWinX64ExeName()
     {
         Assert.True(ReleaseRepositories.IsToolAsset("TokaZerkUIManager-win-x64.exe", "win-x64"));

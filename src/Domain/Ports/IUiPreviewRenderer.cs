@@ -2,9 +2,11 @@ namespace TokaZerkUIConfig.Domain.Ports;
 
 public interface IUiPreviewRenderer
 {
-    Task<PreviewImage> RenderAsync(string customPath, string windowId, FontSettings settings, CancellationToken ct);
+    Task<PreviewImage> RenderAsync(string customPath, string windowId, FontSettings settings, VariantSelection variants, CancellationToken ct);
 
-    // Drops the cached package so the next RenderAsync reloads from disk; the Application layer calls it after Apply/UpdateUi.
+    Task<ScenePreview> RenderSceneAsync(string customPath, FontSettings fonts, VariantSelection variants, CancellationToken ct);
+
+    // Drops the cached package so the next render reloads from disk; the Application layer calls it after Apply/UpdateUi.
     void Invalidate();
 }
 

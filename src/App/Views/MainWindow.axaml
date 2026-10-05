@@ -4,10 +4,13 @@
         xmlns:views="using:TokaZerkUIConfig.App.Views"
         x:Class="TokaZerkUIConfig.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="TokaZerk UI Manager"
-        Width="720"
-        Height="480"
-        CanResize="False"
+        Title="{Binding WindowTitle}"
+        Width="1280"
+        Height="800"
+        MinWidth="720"
+        MinHeight="480"
+        CanResize="True"
+        WindowStartupLocation="CenterScreen"
         Background="{StaticResource GroundBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
         FontFamily="{StaticResource TokaFont}"
@@ -25,9 +28,6 @@
     <DataTemplate DataType="vm:FontsViewModel">
       <views:FontsView />
     </DataTemplate>
-    <DataTemplate DataType="vm:WindowsViewModel">
-      <views:WindowsView />
-    </DataTemplate>
     <DataTemplate DataType="vm:UpdatesViewModel">
       <views:UpdatesView />
     </DataTemplate>
@@ -40,7 +40,7 @@
             PointerPressed="OnTitleBarPointerPressed">
       <Grid ColumnDefinitions="*,32,32">
         <TextBlock Grid.Column="0"
-                   Text="TokaZerk UI Manager"
+                   Text="{Binding WindowTitle}"
                    Foreground="{StaticResource TextSecondaryBrush}"
                    FontSize="12"
                    VerticalAlignment="Center"

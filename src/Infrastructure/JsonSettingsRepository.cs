@@ -26,7 +26,7 @@ public sealed class JsonSettingsRepository(IFileSystem fileSystem) : ISettingsRe
                 return null;
             }
 
-            var normalized = settings.Variants;
+            var normalized = settings.Variants with { MapSize = MapPack.FromSetting(settings.Variants.MapSize).Id };
             foreach (var variant in VariantTable.All)
             {
                 var choiceId = normalized.Get(variant.Kind);

@@ -53,8 +53,8 @@ public class ForgePreviewRendererTests
         var path = RealPackageLocator.ResolvePath();
         using var renderer = new ForgePreviewRenderer();
 
-        var first = await renderer.RenderAsync(path, windowId, FontSettings.Default.With(tier, firstPx), CancellationToken.None);
-        var second = await renderer.RenderAsync(path, windowId, FontSettings.Default.With(tier, secondPx), CancellationToken.None);
+        var first = await renderer.RenderAsync(path, windowId, FontSettings.Default.With(tier, firstPx), new VariantSelection(), CancellationToken.None);
+        var second = await renderer.RenderAsync(path, windowId, FontSettings.Default.With(tier, secondPx), new VariantSelection(), CancellationToken.None);
 
         Assert.Equal(0, first.FailureCount);
         Assert.Equal(0, second.FailureCount);
@@ -70,6 +70,51 @@ public class ForgePreviewRendererTests
         using var renderer = new ForgePreviewRenderer();
 
         await Assert.ThrowsAsync<PreviewWindowNotFoundException>(
-            () => renderer.RenderAsync(path, "does_not_exist", FontSettings.Default, CancellationToken.None));
+            () => renderer.RenderAsync(path, "does_not_exist", FontSettings.Default, new VariantSelection(), CancellationToken.None));
+    }
+
+    [RealPackageFact]
+    public async Task RenderSceneAsync_ReturnsBoundsOnlyForWindowsInPackage()
+    {
+        var path = RealPackageLocator.ResolvePath();
+        using var renderer = new ForgePreviewRenderer();
+
+        var scene = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
+
+        Assert.Equal(SceneLayout.WIDTH, scene.Width);
+        Assert.Equal(SceneLayout.HEIGHT, scene.Height);
+        Assert.NotEmpty(scene.Windows);
+        Assert.All(scene.Windows, bounds =>
+        {
+            Assert.Contains(SceneLayout.Windows, placed => placed.WindowId == bounds.WindowId && placed.X == bounds.X && placed.Y == bounds.Y);
+            Assert.True(bounds.Width > 0);
+            Assert.True(bounds.Height > 0);
+        });
+    }
+
+    [RealPackageFact]
+    public async Task RenderSceneAsync_FontTierChanged_ProducesDifferentPng()
+    {
+        var path = RealPackageLocator.ResolvePath();
+        using var renderer = new ForgePreviewRenderer();
+
+        var first = await renderer.RenderSceneAsync(path, FontSettings.Default.With(FontTier.Small, 10), new VariantSelection(), CancellationToken.None);
+        var second = await renderer.RenderSceneAsync(path, FontSettings.Default.With(FontTier.Small, 14), new VariantSelection(), CancellationToken.None);
+
+        Assert.NotEqual(first.PngBytes, second.PngBytes);
+    }
+
+    [RealPackageFact]
+    public async Task RenderSceneAsync_PurpleTargetWindow_ChangesPng()
+    {
+        var path = RealPackageLocator.ResolvePath();
+        var purpleFile = Path.Combine(path, "Options", "TargetWindow", "purple", "custom2_window.xml");
+        Assert.True(File.Exists(purpleFile), "The package must contain the purple target window choice");
+        using var renderer = new ForgePreviewRenderer();
+
+        var blue = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
+        var purple = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(TargetWindow: "purple"), CancellationToken.None);
+
+        Assert.NotEqual(blue.PngBytes, purple.PngBytes);
     }
 }

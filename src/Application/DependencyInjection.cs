@@ -11,6 +11,7 @@ public static class DependencyInjection
         services.AddTransient<LoadCurrentState>();
         services.AddTransient<ApplyFontSettings>();
         services.AddTransient<ApplyVariant>();
+        services.AddTransient<ApplyMapPack>();
         services.AddTransient<ResetAll>();
         services.AddTransient<CheckForUpdates>();
         services.AddTransient<InstallUi>();
