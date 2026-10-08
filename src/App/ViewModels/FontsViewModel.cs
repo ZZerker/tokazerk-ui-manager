@@ -12,7 +12,7 @@ public sealed partial class FontsViewModel : SectionViewModel
 {
     private const int RENDER_DEBOUNCE_MS = 150;
 
-    private static readonly Uri SceneBackgroundUri = new("avares://TokaZerkUIManager/Assets/scene_background.png");
+    private static readonly Uri SceneBackgroundUri = new("avares://TokaZerkUIManager/Assets/scene_background.jpg");
 
     private readonly IUiPreviewRenderer previewRenderer;
     private IReadOnlyList<SceneWindowBounds> sceneBounds = [];
