@@ -102,7 +102,7 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
                             continue;
                         }
 
-                        using var rendered = RenderWindow(context, window, overrides);
+                        using var rendered = RenderWindow(context, window, overrides, placed);
                         canvas.DrawBitmap(rendered.Bitmap, placed.X, placed.Y);
                         bounds.Add(new SceneWindowBounds(placed.WindowId, placed.X, placed.Y, rendered.Bitmap.Width, rendered.Bitmap.Height));
                         failures += rendered.Failures.Count;
@@ -187,6 +187,61 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         }
 
         return WindowRenderer.Render(context, window);
+    }
+
+    // Resizable windows (chat) are drawn at the scene size from a copy of the node, so the package stays untouched.
+    // Forge grows elements only by content overflow, so the user resize is emulated here: GrowWidth/GrowHeight
+    // elements gain the size difference, and the chat log fills the extra height as it does in game.
+    private static RenderedWindow RenderWindow(RenderContext context, WindowDef window, IReadOnlyDictionary<string, XElement> overrides, SceneWindow placed)
+    {
+        if (placed.Width is null && placed.Height is null)
+        {
+            return RenderWindow(context, window, overrides);
+        }
+
+        var node = new XElement(overrides.TryGetValue(Path.GetFileName(window.File), out var overridden) ? overridden : window.Node);
+        var growX = Resize(node, "Width", placed.Width);
+        var growY = Resize(node, "Height", placed.Height);
+
+        foreach (var element in node.Elements().Where(e => e.Name.LocalName.EndsWith("Def", StringComparison.Ordinal)))
+        {
+            var alignment = element.Element("Alignment");
+            if (IsFlagSet(alignment, "GrowWidth"))
+            {
+                Grow(element, "Width", growX);
+            }
+
+            if (IsFlagSet(alignment, "GrowHeight") || element.Name.LocalName == "ChatControlDef")
+            {
+                Grow(element, "Height", growY);
+            }
+        }
+
+        return WindowRenderer.Render(context, node);
+    }
+
+    private static int Resize(XElement node, string axis, int? size)
+    {
+        if (size is not { } target || !int.TryParse(node.Element(axis)?.Value, out var declared))
+        {
+            return 0;
+        }
+
+        node.SetElementValue(axis, target);
+        return target - declared;
+    }
+
+    private static void Grow(XElement element, string axis, int delta)
+    {
+        if (delta != 0 && int.TryParse(element.Element(axis)?.Value, out var size))
+        {
+            element.SetElementValue(axis, size + delta);
+        }
+    }
+
+    private static bool IsFlagSet(XElement? alignment, string flag)
+    {
+        return string.Equals(alignment?.Element(flag)?.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
     }
 
     // Maps a window file name to the WindowTemplate of the selected variant. The Options/ choice
