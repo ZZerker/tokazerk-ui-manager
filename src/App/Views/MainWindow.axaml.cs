@@ -13,10 +13,28 @@ public partial class MainWindow : Window
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
-            this.BeginMoveDrag(e);
+            return;
         }
+
+        if (e.ClickCount == 2)
+        {
+            this.ToggleMaximized();
+            return;
+        }
+
+        this.BeginMoveDrag(e);
+    }
+
+    private void OnMaximizeClick(object? sender, RoutedEventArgs e)
+    {
+        this.ToggleMaximized();
+    }
+
+    private void ToggleMaximized()
+    {
+        this.WindowState = this.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)

@@ -38,7 +38,7 @@
     <Border Grid.Row="0"
             Background="Transparent"
             PointerPressed="OnTitleBarPointerPressed">
-      <Grid ColumnDefinitions="*,32,32">
+      <Grid ColumnDefinitions="*,32,32,32">
         <TextBlock Grid.Column="0"
                    Text="{Binding WindowTitle}"
                    Foreground="{StaticResource TextSecondaryBrush}"
@@ -55,6 +55,18 @@
           <Border Width="10" Height="1" Background="{StaticResource TextPrimaryBrush}" />
         </Button>
         <Button Grid.Column="2"
+                Classes="chrome"
+                Width="32"
+                Height="32"
+                Click="OnMaximizeClick"
+                ToolTip.Tip="Maximize"
+                AutomationProperties.Name="Maximize">
+          <Border Width="10"
+                  Height="10"
+                  BorderThickness="1"
+                  BorderBrush="{StaticResource TextPrimaryBrush}" />
+        </Button>
+        <Button Grid.Column="3"
                 Classes="chrome close"
                 Content="x"
                 Width="32"
