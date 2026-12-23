@@ -15,6 +15,7 @@ public partial class MainWindowViewModel(
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
     ApplyMapPack applyMapPack,
+    ApplyFontSettings applyFontSettings,
     IToolConfigStore toolConfigStore) : ObservableObject
 {
     private int selectionRevision;
@@ -73,6 +74,9 @@ public partial class MainWindowViewModel(
 
         maps.ApplyProgress = 0;
         maps.IsApplying = true;
+        var fontResult = await applyFontSettings.ExecuteAsync(this.InstallPath, fonts.Current, ct);
+        fonts.SetApplyError(fontResult.Success ? null : fontResult.Error ?? "Could not apply the font sizes");
+
         ApplyResult mapResult;
         try
         {
@@ -106,6 +110,7 @@ public partial class MainWindowViewModel(
         this.HasUnsavedChanges = appliedSelectionRevision != this.selectionRevision
             || !mapResult.Success
             || !targetWindowResult.Success
+            || !fontResult.Success
             || !floatTargetResult.Success;
     }
 
@@ -130,6 +135,7 @@ public partial class MainWindowViewModel(
         maps.SelectionChanged += this.OnSelectionChanged;
         windows.SelectionChanged += this.OnSelectionChanged;
         install.InstallSelected += this.OnInstallSelected;
+        fonts.SelectionChanged += this.OnSelectionChanged;
         install.Installed += this.OnInstalled;
         install.UpdateChannelChanged += this.OnUpdateChannelChanged;
         updates.UpdateChannelChanged += this.OnUpdateChannelChanged;

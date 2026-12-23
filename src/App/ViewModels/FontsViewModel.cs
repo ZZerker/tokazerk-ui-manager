@@ -20,6 +20,7 @@ public sealed partial class FontsViewModel : SectionViewModel
     private string? loadError;
     private string? tierOrderMessage;
     private string? renderError;
+    private string? applyError;
     private CancellationTokenSource? renderCts;
 
     public FontsViewModel(IUiPreviewRenderer previewRenderer, WindowsViewModel windowOptions)
@@ -170,6 +171,13 @@ public sealed partial class FontsViewModel : SectionViewModel
         this.RequestRender();
     }
 
+        this.SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetApplyError(string? message)
+    {
+        this.applyError = message;
+        this.RefreshError();
     private void Validate()
     {
         var warnings = this.Current.Validate();
@@ -208,7 +216,7 @@ public sealed partial class FontsViewModel : SectionViewModel
 
     private void RefreshError()
     {
-        string?[] messages = [this.loadError, this.tierOrderMessage, this.renderError];
+        string?[] messages = [this.loadError, this.tierOrderMessage, this.renderError, this.applyError];
         var text = string.Join(Environment.NewLine, messages.Where(m => m is not null));
         this.Error = text.Length == 0 ? null : text;
     }
