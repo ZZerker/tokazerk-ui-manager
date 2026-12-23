@@ -10,7 +10,7 @@ internal static class RealPackageLocator
     public static string ResolvePath()
     {
         var fromEnv = Environment.GetEnvironmentVariable("TOKAZERK_UI_PACKAGE");
-        return string.IsNullOrEmpty(fromEnv) ? @"D:\PrivatProjects\tokajerui.git" : fromEnv;
+        return string.IsNullOrEmpty(fromEnv) ? @"D:\PrivatProjects\TokaZerk_UI_Projects\tokajerui-refactor" : fromEnv;
     }
 
     public static bool IsAvailable()

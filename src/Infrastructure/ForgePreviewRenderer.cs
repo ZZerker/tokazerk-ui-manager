@@ -201,7 +201,7 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
                 Grow(element, "Width", growX);
             }
 
-            if (IsFlagSet(alignment, "GrowHeight") || element.Name.LocalName == "ChatControlDef")
+            if (IsFlagSet(alignment, "GrowHeight"))
             {
                 Grow(element, "Height", growY);
             }

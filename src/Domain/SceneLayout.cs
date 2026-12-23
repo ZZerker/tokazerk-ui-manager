@@ -24,6 +24,6 @@ public static class SceneLayout
         new SceneWindow("custom10_window", 1647, 818),
         new SceneWindow("custom1_window", 1537, 967),
         new SceneWindow("stats_index", 1728, 2),
-        new SceneWindow("stats_attributes", 1636, 30),
+        new SceneWindow("stats_attributes", 1728, 30),
     ];
 }
