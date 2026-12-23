@@ -170,6 +170,21 @@ internal sealed class StubBackupStore : IBackupStore
     }
 }
 
+internal sealed class StubWarMapStore : IWarMapStore
+{
+    public int ApplyCalls { get; private set; }
+    public InstalledWarMaps? Installed { get; set; }
+
+    public Task<InstalledWarMaps?> ReadInstalledAsync(string customPath, CancellationToken ct) => Task.FromResult(this.Installed);
+
+    public Task ApplyAsync(string customPath, string zipPath, InstalledWarMaps warMaps, CancellationToken ct)
+    {
+        this.ApplyCalls++;
+        this.Installed = warMaps;
+        return Task.CompletedTask;
+    }
+}
+
 internal sealed class StubMapPackStore : IMapPackStore
 {
     public List<string> Applied { get; } = [];

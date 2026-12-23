@@ -42,6 +42,22 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+
+        <StackPanel>
+          <TextBlock Text="War maps"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     Margin="0,0,0,8" />
+          <ItemsControl ItemsSource="{Binding WarMapChoices}"
+                        AutomationProperties.Name="War maps">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:MapPackChoiceViewModel">
+                <RadioButton Content="{Binding Label}"
+                             GroupName="WarMapNames"
+                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
 
       <TextBlock Text="Camelot Hills"

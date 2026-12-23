@@ -3,7 +3,8 @@ namespace TokaZerkUIConfig.Domain;
 public sealed record VariantSelection(
     string MapSize = MapPack.DEFAULT_ID,
     string TargetWindow = VariantChoice.DEFAULT_ID,
-    string FloatTarget = VariantChoice.DEFAULT_ID)
+    string FloatTarget = VariantChoice.DEFAULT_ID,
+    bool WarMapZoneNames = false)
 {
     public string Get(VariantKind kind) => kind switch
     {

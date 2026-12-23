@@ -16,15 +16,17 @@ public class UpdateUiTests
             settingsRepository,
             new StubPreviewRenderer());
 
+    private static StubReleaseSource BuildMapReleases() =>
+        new()
+        {
+            ReleaseByRepo = { [ReleaseRepositories.MAPS_REPO] = new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", "daoc-ui-maps-256-labels.zip", "https://example.test/maps.zip", "") },
+        };
+
     private static ApplyMapPack BuildApplyMapPack(StubSettingsRepository settingsRepository, StubMapPackStore mapPackStore) =>
-        new(
-            new StubReleaseSource
-            {
-                ReleaseByRepo = { [ReleaseRepositories.MAPS_REPO] = new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", "daoc-ui-maps-256-labels.zip", "https://example.test/maps.zip", "") },
-            },
-            new StubUiArchiveStore(),
-            mapPackStore,
-            settingsRepository);
+        new(BuildMapReleases(), new StubUiArchiveStore(), mapPackStore, settingsRepository);
+
+    private static ApplyWarMaps BuildApplyWarMaps(StubSettingsRepository settingsRepository, StubWarMapStore warMapStore) =>
+        new(BuildMapReleases(), new StubUiArchiveStore(), warMapStore, settingsRepository);
 
     [Fact]
     public async Task ReappliesSavedFontsAndVariantsAndClearsBackupFirst()
@@ -32,14 +34,15 @@ public class UpdateUiTests
         var savedSettings = UiSettings.Default with
         {
             Fonts = FontSettings.Default.With(FontTier.Large, FontTierInfo.DefaultPx(FontTier.Large) + 4),
-            Variants = new VariantSelection(TargetWindow: "purple", MapSize: "256-labels"),
+            Variants = new VariantSelection(TargetWindow: "purple", MapSize: "256-labels", WarMapZoneNames: true),
         };
         var settingsRepository = new StubSettingsRepository { Stored = savedSettings };
         var fontDefinitionStore = new StubFontDefinitionStore();
         var variantStore = new StubVariantStore();
         var backupStore = new StubBackupStore();
         var mapPackStore = new StubMapPackStore();
-        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore, BuildApplyMapPack(settingsRepository, mapPackStore));
+        var warMapStore = new StubWarMapStore();
+        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore, BuildApplyMapPack(settingsRepository, mapPackStore), BuildApplyWarMaps(settingsRepository, warMapStore));
 
         var result = await useCase.ExecuteAsync("custom", ServerKind.Eden, Release, null, CancellationToken.None);
 
@@ -49,6 +52,8 @@ public class UpdateUiTests
         Assert.Contains("TargetWindow", result.Reapplied);
         Assert.Contains("Maps", result.Reapplied);
         Assert.Equal(1, mapPackStore.Applied.Count);
+        Assert.Contains("War maps", result.Reapplied);
+        Assert.Equal("labels", warMapStore.Installed?.SetId);
         Assert.Equal(savedSettings.Fonts, fontDefinitionStore.LastWritten);
         Assert.Single(variantStore.Applied);
         Assert.Equal("purple", variantStore.Applied[0].Choice.Id);
@@ -67,7 +72,7 @@ public class UpdateUiTests
         var variantStore = new ThrowingVariantStore();
         var backupStore = new StubBackupStore();
         var mapPackStore = new StubMapPackStore();
-        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore, BuildApplyMapPack(settingsRepository, mapPackStore));
+        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore, BuildApplyMapPack(settingsRepository, mapPackStore), BuildApplyWarMaps(settingsRepository, new StubWarMapStore()));
 
         var result = await useCase.ExecuteAsync("custom", ServerKind.Eden, Release, null, CancellationToken.None);
 

@@ -15,6 +15,7 @@ public partial class MainWindowViewModel(
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
     ApplyMapPack applyMapPack,
+    ApplyWarMaps applyWarMaps,
     ApplyFontSettings applyFontSettings,
     IToolConfigStore toolConfigStore) : ObservableObject
 {
@@ -71,6 +72,7 @@ public partial class MainWindowViewModel(
 
         var appliedSelectionRevision = this.selectionRevision;
         var mapPack = maps.SelectedPack;
+        var warMaps = maps.SelectedWarMaps;
         var targetWindowChoiceId = windows.SelectedTargetWindowId;
         var floatTargetChoiceId = windows.SelectedFloatTargetId;
 
@@ -80,10 +82,12 @@ public partial class MainWindowViewModel(
         maps.ApplyProgress = 0;
         maps.IsApplying = true;
         ApplyResult mapResult;
+        ApplyResult warMapResult;
         try
         {
             var progress = new Progress<double>(p => maps.ApplyProgress = p);
             mapResult = await applyMapPack.ExecuteAsync(this.InstallPath, this.SelectedServer, mapPack, progress, ct);
+            warMapResult = await applyWarMaps.ExecuteAsync(this.InstallPath, this.SelectedServer, warMaps, ct);
         }
         finally
         {
@@ -101,7 +105,11 @@ public partial class MainWindowViewModel(
             floatTargetChoiceId,
             ct);
 
-        maps.Error = mapResult.Success ? null : mapResult.Error ?? "Could not apply the map pack";
+        var mapErrors = new[] { mapResult, warMapResult }
+            .Where(result => !result.Success)
+            .Select(result => result.Error ?? "Could not apply the maps");
+        var mapError = string.Join(Environment.NewLine, mapErrors);
+        maps.Error = mapError.Length == 0 ? null : mapError;
 
         var windowErrors = new[] { targetWindowResult, floatTargetResult }
             .Where(result => !result.Success)
@@ -112,6 +120,7 @@ public partial class MainWindowViewModel(
         this.HasUnsavedChanges = appliedSelectionRevision != this.selectionRevision
             || !fontResult.Success
             || !mapResult.Success
+            || !warMapResult.Success
             || !targetWindowResult.Success
             || !floatTargetResult.Success;
     }

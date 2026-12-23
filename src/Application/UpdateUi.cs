@@ -3,7 +3,7 @@ using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Application;
 
-public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, ISettingsRepository settingsRepository, IBackupStore backupStore, ApplyMapPack applyMapPack)
+public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, ISettingsRepository settingsRepository, IBackupStore backupStore, ApplyMapPack applyMapPack, ApplyWarMaps applyWarMaps)
 {
     public async Task<UpdateUiResult> ExecuteAsync(string customPath, ServerKind server, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
     {
@@ -67,6 +67,16 @@ public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefin
         else
         {
             failed.Add($"Maps: {mapResult.Error}");
+        }
+
+        var warMapResult = await applyWarMaps.ExecuteAsync(customPath, server, new WarMapSet(settings.Variants.WarMapZoneNames), ct).ConfigureAwait(false);
+        if (warMapResult.Success)
+        {
+            reapplied.Add("War maps");
+        }
+        else
+        {
+            failed.Add($"War maps: {warMapResult.Error}");
         }
 
         return new UpdateUiResult(install, reapplied, failed);

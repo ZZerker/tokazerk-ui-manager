@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddSingleton<IUiPreviewRenderer, ForgePreviewRenderer>();
         services.AddSingleton<IMapThumbnailSource, DdsThumbnailSource>();
         services.AddSingleton<IMapPackStore, ZipMapPackStore>();
+        services.AddSingleton<IWarMapStore, ZipWarMapStore>();
         services.AddSingleton<IMapPreviewSource, GitHubMapPreviewSource>();
         services.AddSingleton<ISelfUpdater, ExeSwapSelfUpdater>();
 

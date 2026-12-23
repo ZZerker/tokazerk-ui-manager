@@ -3,7 +3,7 @@ using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Application;
 
-public sealed class ResetAll(IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, ApplyMapPack applyMapPack, ISettingsRepository settingsRepository)
+public sealed class ResetAll(IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, ApplyMapPack applyMapPack, ApplyWarMaps applyWarMaps, ISettingsRepository settingsRepository)
 {
     public async Task<ApplyResult> ExecuteAsync(string customPath, ServerKind server, IProgress<double>? progress, CancellationToken ct)
     {
@@ -19,7 +19,9 @@ public sealed class ResetAll(IFontDefinitionStore fontDefinitionStore, IVariantS
 
             await settingsRepository.SaveAsync(customPath, UiSettings.Default, ct).ConfigureAwait(false);
 
-            return await applyMapPack.ExecuteAsync(customPath, server, MapPack.Default, progress, ct).ConfigureAwait(false);
+            var mapResult = await applyMapPack.ExecuteAsync(customPath, server, MapPack.Default, progress, ct).ConfigureAwait(false);
+            var warMapResult = await applyWarMaps.ExecuteAsync(customPath, server, new WarMapSet(false), ct).ConfigureAwait(false);
+            return mapResult.Success ? warMapResult : mapResult;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -20,7 +20,9 @@ public class ResetAllTests
             ReleaseByRepo = { [ReleaseRepositories.MAPS_REPO] = new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", "daoc-ui-maps-512-labels.zip", "https://example.test/maps.zip", "") },
         };
         var applyMapPack = new ApplyMapPack(releaseSource, new StubUiArchiveStore(), mapPackStore, settingsRepository);
-        var useCase = new ResetAll(fontStore, variantStore, applyMapPack, settingsRepository);
+        var warMapStore = new StubWarMapStore();
+        var applyWarMaps = new ApplyWarMaps(releaseSource, new StubUiArchiveStore(), warMapStore, settingsRepository);
+        var useCase = new ResetAll(fontStore, variantStore, applyMapPack, applyWarMaps, settingsRepository);
 
         var result = await useCase.ExecuteAsync("custom", ServerKind.Eden, null, CancellationToken.None);
 
@@ -29,6 +31,7 @@ public class ResetAllTests
         Assert.Equal(2, variantStore.Applied.Count);
         Assert.All(variantStore.Applied, a => Assert.Equal("default", a.Choice.Id));
         Assert.Equal(new InstalledMapPack("512-labels", "v1.0.0"), mapPackStore.Installed);
+        Assert.Equal(new InstalledWarMaps("nolabels", "v1.0.0"), warMapStore.Installed);
         Assert.Equal(UiSettings.Default, settingsRepository.Stored);
     }
 }

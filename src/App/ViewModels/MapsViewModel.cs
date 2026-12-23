@@ -38,7 +38,13 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
             new MapPackChoiceViewModel(LABELS_KEY, "With labels", this.OnLabelsSelected),
             new MapPackChoiceViewModel(NO_LABELS_KEY, "Without labels", this.OnLabelsSelected),
         ];
+        this.WarMapChoices =
+        [
+            new MapPackChoiceViewModel(NO_LABELS_KEY, "Without zone names (default)", _ => this.OnWarMapsSelected(false)),
+            new MapPackChoiceViewModel(LABELS_KEY, "With zone names", _ => this.OnWarMapsSelected(true)),
+        ];
         this.SelectPack(MapPack.Default);
+        this.SelectWarMaps(new WarMapSet(false));
     }
 
     public override string Title => "Maps";
@@ -47,7 +53,11 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
 
     public IReadOnlyList<MapPackChoiceViewModel> LabelChoices { get; }
 
+    public IReadOnlyList<MapPackChoiceViewModel> WarMapChoices { get; }
+
     public MapPack SelectedPack { get; private set; } = MapPack.Default;
+
+    public WarMapSet SelectedWarMaps { get; private set; }
 
     public event EventHandler? SelectionChanged;
 
@@ -73,6 +83,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     {
         this.customPath = customPath;
         this.SelectPack(MapPack.FromSetting(state.Settings.Variants.MapSize));
+        this.SelectWarMaps(new WarMapSet(state.Settings.Variants.WarMapZoneNames));
         this.Error = state.SettingsError;
 
         this.IsLoading = true;
@@ -174,6 +185,34 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             this.IsPreviewUnavailable = true;
+        }
+    }
+
+    private void OnWarMapsSelected(bool zoneNames)
+    {
+        if (this.isLoadingSelection || this.SelectedWarMaps.ZoneNames == zoneNames)
+        {
+            return;
+        }
+
+        this.SelectedWarMaps = new WarMapSet(zoneNames);
+        this.SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SelectWarMaps(WarMapSet warMaps)
+    {
+        this.isLoadingSelection = true;
+        try
+        {
+            this.SelectedWarMaps = warMaps;
+            foreach (var choice in this.WarMapChoices)
+            {
+                choice.IsSelected = choice.Key == warMaps.Id;
+            }
+        }
+        finally
+        {
+            this.isLoadingSelection = false;
         }
     }
 
