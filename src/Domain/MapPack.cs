@@ -39,7 +39,6 @@ public readonly record struct MapPack(int Size, bool Labels)
             return pack;
         }
 
-        // Legacy map variant ids: "small" was 256 px; "default" and "large" were both 512 px.
         return id == "small" ? new MapPack(256, true) : Default;
     }
 }

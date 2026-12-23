@@ -7,8 +7,6 @@ namespace TokaZerkUIConfig.Infrastructure.Tests;
 
 public class PlatformInstallLocatorTests
 {
-    // The marker DLL no longer determines the detected server (the launcher config does), but the
-    // helper still drops it in the folder to model what a real install (or a cloned one) looks like.
     private static void AddInstall(MockFileSystem fileSystem, string root, string? marker = "eden.dll", string? extraMarker = null)
     {
         fileSystem.AddFile(fileSystem.Path.Combine(root, "camelot.exe"), new MockFileData("exe"));
@@ -44,7 +42,6 @@ public class PlatformInstallLocatorTests
     {
         var fileSystem = new MockFileSystem();
         var root = @"C:\Games\BT DAoC";
-        // Cloned folder: carries eden.dll too, but the Blackthorn launcher config is the source of truth.
         AddInstall(fileSystem, root, marker: "btui_game_bridge.dll", extraMarker: "eden.dll");
         fileSystem.AddFile(@"C:\AppData\bt-launcher\config.json", new MockFileData("""{"gamePath":"C:/Games/BT DAoC"}"""));
         var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
@@ -190,7 +187,6 @@ public class PlatformInstallLocatorTests
         AddInstall(fileSystem, root);
         var locator = new PlatformInstallLocator(fileSystem, new LocatorEnvironment(null, null, null, null, IsWindows: true));
 
-        // Mixed separators, as a launcher config might supply them (e.g. "C:/Games/Blackthorn DAoC\ui\custom").
         var mixedRoot = @"C:/Games\Eden DAoC";
 
         var install = locator.Validate(mixedRoot);

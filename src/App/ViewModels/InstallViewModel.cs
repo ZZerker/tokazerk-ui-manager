@@ -24,10 +24,8 @@ public sealed partial class InstallViewModel(
 
     public event EventHandler? UpdateChannelChanged;
 
-    // Set by the view; the browse command needs a TopLevel the view model must not know about.
     public Func<Task<string?>>? PickFolder { get; set; }
 
-    // Windows paths are case-insensitive, Linux paths are not.
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -167,7 +165,6 @@ public sealed partial class InstallViewModel(
                 return;
             }
 
-            // Progress<T> marshals to the UI thread's SynchronizationContext, which is what we want here.
             var progress = new Progress<double>(p => this.InstallProgress = p);
             var result = await installUi.ExecuteAsync(customPath, check.UiRelease, progress, ct);
             if (!result.Success)

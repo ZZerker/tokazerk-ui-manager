@@ -26,7 +26,6 @@ public class FileVariantStoreTests
         Assert.Equal("purple", ReadText(fileSystem, "custom/custom2_window.xml"));
         Assert.Equal("original-blue", ReadText(fileSystem, "custom/tokazerk_config/backup/custom2_window.xml"));
 
-        // Second apply must not overwrite the backup with the now-purple content.
         await store.ApplyAsync("custom", variant, purple, CancellationToken.None);
         Assert.Equal("original-blue", ReadText(fileSystem, "custom/tokazerk_config/backup/custom2_window.xml"));
 

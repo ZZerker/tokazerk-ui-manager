@@ -7,9 +7,6 @@ public static class SceneLayout
     public const int WIDTH = 1920;
     public const int HEIGHT = 1080;
 
-    // Taken from a 2560x1440 in-game screenshot: windows keep their distance to the nearest screen edge,
-    // the bottom-centre cluster (summaries, xp bars, mini resists, mini stats) is shifted left as one block.
-    // The other group windows of the UI manager are stacked on the right edge.
     public static IReadOnlyList<SceneWindow> Windows { get; } =
     [
         new SceneWindow("chat", 4, 796, 480, 280),

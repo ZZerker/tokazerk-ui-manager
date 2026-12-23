@@ -36,7 +36,6 @@ public readonly partial record struct SemVer(int Major, int Minor, int Patch, in
             return 0;
         }
 
-        // A release (PreRelease == null) outranks any of its betas.
         if (this.PreRelease is null)
         {
             return 1;

@@ -76,7 +76,6 @@ public partial class MainWindowViewModel(
         ApplyResult mapResult;
         try
         {
-            // Progress<T> marshals to the UI thread's SynchronizationContext.
             var progress = new Progress<double>(p => maps.ApplyProgress = p);
             mapResult = await applyMapPack.ExecuteAsync(this.InstallPath, mapPack, progress, ct);
         }

@@ -24,7 +24,6 @@ public sealed class InstallUi(IReleaseSource releaseSource, IUiArchiveStore arch
 
             await archiveStore.InstallAsync(temp, customPath, ct).ConfigureAwait(false);
 
-            // The renderer caches the loaded package per path, so it must be dropped after a fresh install.
             previewRenderer.Invalidate();
 
             await settingsRepository.SaveAsync(customPath, existing, ct).ConfigureAwait(false);

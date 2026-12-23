@@ -143,7 +143,6 @@ public sealed partial class FontsViewModel : SectionViewModel
     [RelayCommand]
     private void ResetFonts()
     {
-        // One validate and render for the whole reset instead of one per tier.
         this.loading = true;
         try
         {
@@ -197,7 +196,6 @@ public sealed partial class FontsViewModel : SectionViewModel
                 continue;
             }
 
-            // An error wins over a MayClip warning already set on the same row.
             if (row.Warning is null || (warning.IsError && !row.IsError))
             {
                 row.Warning = warning.Message;
@@ -248,7 +246,6 @@ public sealed partial class FontsViewModel : SectionViewModel
                 zoomResult = await this.previewRenderer.RenderAsync(this.CustomPath, zoomId, fonts, variants, ct);
             }
 
-            // The renderer finishes a render already under way even after cancellation, so discard a stale result here.
             if (ct.IsCancellationRequested)
             {
                 return;

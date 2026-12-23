@@ -173,7 +173,6 @@ public class GitHubReleaseSourceTests
         var destination = fileSystem.Path.Combine("downloads", "nested", "file.zip");
         var source = new GitHubReleaseSource(new HttpClient(handler), fileSystem);
         var reports = new List<double>();
-        // Progress<T> posts callbacks asynchronously, so a synchronous reporter keeps the assertion deterministic.
         var progress = new SyncProgress(reports.Add);
 
         await source.DownloadAsync("https://example.com/file.zip", destination, progress, CancellationToken.None);

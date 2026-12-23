@@ -20,7 +20,6 @@ public sealed partial class FontTierRowViewModel(FontTier tier, string label, Ac
     {
         if (newValue is null)
         {
-            // NumericUpDown hands over null for an emptied box; keep the last real size instead of silently using the default.
             this.Value = oldValue ?? FontTierInfo.DefaultPx(tier);
             return;
         }

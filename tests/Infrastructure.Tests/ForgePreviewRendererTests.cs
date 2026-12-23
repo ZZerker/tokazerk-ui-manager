@@ -43,8 +43,6 @@ public sealed class RealPackageTheoryAttribute : TheoryAttribute
 
 public class ForgePreviewRendererTests
 {
-    // stats_group draws with TokaSmall only and chat with TokaLarge only, so each tier is
-    // checked on a window that actually uses it.
     [RealPackageTheory]
     [InlineData("stats_group", FontTier.Small, 10, 14)]
     [InlineData("chat", FontTier.Large, 12, 16)]

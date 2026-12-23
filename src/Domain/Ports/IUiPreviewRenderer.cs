@@ -6,7 +6,6 @@ public interface IUiPreviewRenderer
 
     Task<ScenePreview> RenderSceneAsync(string customPath, FontSettings fonts, VariantSelection variants, CancellationToken ct);
 
-    // Drops the cached package so the next render reloads from disk; the Application layer calls it after Apply/UpdateUi.
     void Invalidate();
 }
 

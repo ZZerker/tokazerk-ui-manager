@@ -13,7 +13,6 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
     private static readonly IReadOnlyList<string> SkippedFolders =
         ["Maps", "Maps_large", "Maps_small", "Options", "warmap", "tokazerk_config"];
 
-    // Windows paths are case-insensitive, Linux paths are not.
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -75,8 +74,6 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
             var context = await this.EnsureContextAsync(normalizedPath, ct).ConfigureAwait(false);
             ApplyFontSettings(context.Package, fonts);
 
-            // Cancellation is checked by flag inside the worker and thrown here, where the caller's catch
-            // is on the stack; a throw inside Task.Run makes the debugger break on every superseded render.
             var scenePreview = await Task.Run(
                 () =>
                 {
@@ -88,7 +85,6 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
                     var bounds = new List<SceneWindowBounds>();
                     var failures = 0;
 
-                    // SHORTCUT: every scene render redraws all windows, even when only one font tier or variant changed.
                     foreach (var placed in SceneLayout.Windows)
                     {
                         if (ct.IsCancellationRequested)
@@ -168,10 +164,7 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         this.cachedPath = null;
         this.overrideCache.Clear();
 
-        // PackageLoader reads directly from System.IO, not IFileSystem: it belongs to the
-        // external DaocUiForge.Core dependency and is not something this repo owns.
         var package = await Task.Run(() => PackageLoader.LoadFromDirectory(normalizedPath, SkippedFolders), ct).ConfigureAwait(false);
-        // The preview shows the window as the game draws it, not as the editor annotates it.
         var created = new RenderContext(package, new RenderOptions { MarkMissing = false, ShowEditorHints = false });
         this.context = created;
         this.cachedPath = normalizedPath;
@@ -189,9 +182,6 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         return WindowRenderer.Render(context, window);
     }
 
-    // Resizable windows (chat) are drawn at the scene size from a copy of the node, so the package stays untouched.
-    // Forge grows elements only by content overflow, so the user resize is emulated here: GrowWidth/GrowHeight
-    // elements gain the size difference, and the chat log fills the extra height as it does in game.
     private static RenderedWindow RenderWindow(RenderContext context, WindowDef window, IReadOnlyDictionary<string, XElement> overrides, SceneWindow placed)
     {
         if (placed.Width is null && placed.Height is null)
@@ -244,8 +234,6 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         return string.Equals(alignment?.Element(flag)?.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
     }
 
-    // Maps a window file name to the WindowTemplate of the selected variant. The Options/ choice
-    // files are outside the package, so they are read directly and never written to disk.
     private Dictionary<string, XElement> ResolveOverrides(string customPath, VariantSelection variants)
     {
         var result = new Dictionary<string, XElement>(StringComparer.OrdinalIgnoreCase);

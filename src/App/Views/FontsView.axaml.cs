@@ -19,7 +19,6 @@ public partial class FontsView : UserControl
             return;
         }
 
-        // The point is in the host's own 1920x1080 space, whatever the Viewbox scale is.
         var point = e.GetPosition(host);
         viewModel.ZoomAt(point.X, point.Y);
     }

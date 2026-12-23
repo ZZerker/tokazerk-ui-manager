@@ -89,8 +89,6 @@ public sealed class AssetsXmlFontStore(IFileSystem fileSystem) : IFontDefinition
 
     private string AssetsXmlPath(string customPath) => fileSystem.Path.Combine(customPath, "assets.xml");
 
-    // Regex is built per name (escapedName is not a compile-time constant), so it cannot use
-    // [GeneratedRegex]; the pattern captures prefix/height/suffix so writes touch only the digits.
     private static Regex BuildDefinitionRegex(string name)
     {
         var escapedName = Regex.Escape(name);

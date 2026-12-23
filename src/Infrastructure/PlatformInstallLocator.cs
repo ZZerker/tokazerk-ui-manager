@@ -72,8 +72,6 @@ public sealed class PlatformInstallLocator(IFileSystem fileSystem, LocatorEnviro
 
     private UiInstall? BuildInstall(string root, InstallSource source)
     {
-        // Normalize a launcher-supplied root (which may mix separators, e.g. "C:/Games/Blackthorn DAoC\ui\custom")
-        // so the stored GameRoot is comparable and displayable in normal form.
         var fullRoot = fileSystem.Path.GetFullPath(root);
         var camelotExe = fileSystem.Path.Combine(fullRoot, "camelot.exe");
         var uiDir = fileSystem.Path.Combine(fullRoot, "ui");
@@ -83,8 +81,6 @@ public sealed class PlatformInstallLocator(IFileSystem fileSystem, LocatorEnviro
         }
 
         var customPath = fileSystem.Path.Combine(uiDir, "custom");
-        // Players clone one game folder to make the other server's client, so the launcher config
-        // that pointed at this root outranks the DLLs; those only decide when no launcher did.
         var server = source switch
         {
             InstallSource.EdenLauncher => ServerKind.Eden,
@@ -96,7 +92,6 @@ public sealed class PlatformInstallLocator(IFileSystem fileSystem, LocatorEnviro
 
     private ServerKind DetectServer(string root)
     {
-        // A Blackthorn folder is an Eden client plus the bridge, so the bridge is checked first.
         if (fileSystem.File.Exists(fileSystem.Path.Combine(root, "btui_game_bridge.dll")))
         {
             return ServerKind.Blackthorn;

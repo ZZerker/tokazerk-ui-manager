@@ -32,8 +32,6 @@ public sealed record FontSettings(int Small, int Medium, int Large, int XLarge, 
         _ => throw new ArgumentOutOfRangeException(nameof(tier)),
     };
 
-    // XLarge (only the target name label) and ChatLarge (the engine's large chat text) have no own
-    // stepper; they follow Large and ChatSmall at their default distance.
     public FontSettings WithLinkedTiers() => this with
     {
         XLarge = Math.Min(this.Large + FontTierInfo.XLARGE_OFFSET_PX, FontTierInfo.MAX_PX),

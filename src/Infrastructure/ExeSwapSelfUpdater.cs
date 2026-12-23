@@ -23,8 +23,7 @@ public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
                 fileSystem.File.Delete(old);
             }
 
-            // Windows will not let a running exe be overwritten, but it will let it be renamed,
-            // so the swap goes through .old and the new file takes the original name.
+            // Windows does not overwrite a running exe, but it allows renaming it.
             fileSystem.File.Move(exe, old);
             moved1 = true;
             fileSystem.File.Move(downloadedFile, exe);
@@ -32,8 +31,6 @@ public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
 
             if (!OperatingSystem.IsWindows())
             {
-                // SHORTCUT: IFileSystem 22.0.15 has no SetUnixFileMode wrapper, so this goes through
-                // System.IO.File directly instead of the testable abstraction.
                 File.SetUnixFileMode(
                     exe,
                     UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
@@ -82,7 +79,6 @@ public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
         }
         catch (IOException)
         {
-            // The old process may still be shutting down and holding the file.
         }
     }
 }

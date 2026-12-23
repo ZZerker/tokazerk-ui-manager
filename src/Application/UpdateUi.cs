@@ -15,7 +15,6 @@ public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefin
 
         var settings = await settingsRepository.LoadAsync(customPath, ct).ConfigureAwait(false) ?? UiSettings.Default;
 
-        // Delete the pre-update backup so map "default" restores the new release's Maps/, not the stale copy.
         await backupStore.ClearAsync(customPath, ct).ConfigureAwait(false);
 
         var reapplied = new List<string>();
