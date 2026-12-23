@@ -15,13 +15,15 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
 
     private readonly IMapThumbnailSource thumbnailSource;
     private readonly IMapPreviewSource previewSource;
+    private readonly IMapPackStore mapPackStore;
     private IReadOnlyDictionary<string, byte[]>? previews;
     private string customPath = string.Empty;
     private int previewRevision;
     private bool isLoadingSelection;
 
-    public MapsViewModel(IMapThumbnailSource thumbnailSource, IMapPreviewSource previewSource)
+    public MapsViewModel(IMapThumbnailSource thumbnailSource, IMapPreviewSource previewSource, IMapPackStore mapPackStore)
     {
+        this.mapPackStore = mapPackStore;
         this.thumbnailSource = thumbnailSource;
         this.previewSource = previewSource;
         this.IsEnabled = false;
@@ -67,7 +69,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     [ObservableProperty]
     private double applyProgress;
 
-    public async Task LoadAsync(string customPath, CurrentState state, CancellationToken ct)
+    public async Task LoadAsync(string customPath, ServerKind server, CurrentState state, CancellationToken ct)
     {
         this.customPath = customPath;
         this.SelectPack(MapPack.FromSetting(state.Settings.Variants.MapSize));
@@ -78,7 +80,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         {
             try
             {
-                this.previews ??= await this.previewSource.LoadAsync(ct);
+                this.previews = await this.previewSource.LoadAsync(server, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -109,11 +111,16 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         {
             pngBytes = remote;
         }
-        else if (pack == MapPack.Default && this.customPath.Length > 0)
+        else if (this.customPath.Length > 0)
         {
             try
             {
-                pngBytes = await this.thumbnailSource.LoadPngAsync(Path.Combine(this.customPath, "Maps", PREVIEW_FILE_NAME), ct);
+                var installed = await this.mapPackStore.ReadInstalledAsync(this.customPath, ct);
+                var mapsFolder = this.mapPackStore.FindMapsFolder(this.customPath);
+                if (installed?.PackId == pack.Id && mapsFolder is not null)
+                {
+                    pngBytes = await this.thumbnailSource.LoadPngAsync(Path.Combine(mapsFolder, PREVIEW_FILE_NAME), ct);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -1,5 +1,6 @@
 using System.IO.Abstractions;
 using System.IO.Compression;
+using TokaZerkUIConfig.Domain;
 using TokaZerkUIConfig.Infrastructure;
 using Xunit;
 
@@ -7,24 +8,18 @@ namespace TokaZerkUIConfig.Infrastructure.Tests;
 
 public class ZipMapPackStoreTests : IDisposable
 {
+    private static readonly InstalledMapPack Pack = new("512-labels", "v1.5.0");
+
     private readonly string tempRoot = Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"TokaZerkMapPack-{Guid.NewGuid():N}"));
     private readonly string customPath;
-    private readonly string mapsPath;
-    private readonly ZipMapPackStore store;
+    private readonly string backupPath;
+    private readonly ZipMapPackStore store = new(new FileSystem());
 
     public ZipMapPackStoreTests()
     {
         this.customPath = Path.Combine(this.tempRoot, "ui", "custom");
-        this.mapsPath = Path.Combine(this.customPath, "Maps");
-        Directory.CreateDirectory(Path.Combine(this.mapsPath, "Warmap"));
-        File.WriteAllText(Path.Combine(this.mapsPath, "z000.dds"), "original-z000");
-        File.WriteAllText(Path.Combine(this.mapsPath, "areas.dat"), "areas");
-        File.WriteAllText(Path.Combine(this.mapsPath, "map_gitter.dds"), "gitter");
-        File.WriteAllText(Path.Combine(this.mapsPath, "regions.dat"), "regions");
-        File.WriteAllText(Path.Combine(this.mapsPath, "Warmap", "w.dds"), "warmap");
-
-        var fileSystem = new FileSystem();
-        this.store = new ZipMapPackStore(fileSystem, new FolderBackupStore(fileSystem));
+        this.backupPath = Path.Combine(this.tempRoot, "ui", "backups", "maps-backup.zip");
+        this.CreateMaps("Maps");
     }
 
     public void Dispose()
@@ -35,68 +30,136 @@ public class ZipMapPackStoreTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task ApplyOverwritesPackFilesAndKeepsEverythingElse()
+    [Theory]
+    [InlineData("Maps")]
+    [InlineData("maps")]
+    public async Task ApplyReplacesTheWholeMapSetInOneLowercaseFolder(string oldName)
     {
-        var zipPath = this.CreateZip(("Maps/z000.dds", "pack-z000"), ("Maps/z001.dds", "pack-z001"));
+        Directory.Delete(Path.Combine(this.customPath, "Maps"), recursive: true);
+        this.CreateMaps(oldName);
 
-        await this.store.ApplyAsync(this.customPath, zipPath, CancellationToken.None);
+        await this.store.ApplyAsync(this.customPath, this.CreatePack("z000.dds", "z001.dds"), Pack, CancellationToken.None);
 
-        Assert.Equal("pack-z000", File.ReadAllText(Path.Combine(this.mapsPath, "z000.dds")));
-        Assert.Equal("pack-z001", File.ReadAllText(Path.Combine(this.mapsPath, "z001.dds")));
-        Assert.Equal("areas", File.ReadAllText(Path.Combine(this.mapsPath, "areas.dat")));
-        Assert.Equal("gitter", File.ReadAllText(Path.Combine(this.mapsPath, "map_gitter.dds")));
-        Assert.Equal("regions", File.ReadAllText(Path.Combine(this.mapsPath, "regions.dat")));
-        Assert.Equal("warmap", File.ReadAllText(Path.Combine(this.mapsPath, "Warmap", "w.dds")));
+        var maps = Assert.Single(Directory.GetDirectories(this.customPath));
+        Assert.Equal("maps", Path.GetFileName(maps));
+        Assert.Equal("pack-z000.dds", this.Read("z000.dds"));
+        Assert.Equal("pack-z001.dds", this.Read("z001.dds"));
+        Assert.Equal("pack-areas.dat", this.Read("areas.dat"));
+        Assert.Equal("pack-regions.dat", this.Read("regions.dat"));
+        Assert.False(File.Exists(Path.Combine(maps, "z029_01.dds")));
+        Assert.Equal("gitter", this.Read("map_gitter.dds"));
+        Assert.Equal("warmap", this.Read(Path.Combine("Warmap", "w.dds")));
+        Assert.Equal(Pack, await this.store.ReadInstalledAsync(this.customPath, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ForeignMapsAreBackedUpOnceAndOwnMapsNever()
+    {
+        await this.store.ApplyAsync(this.customPath, this.CreatePack("z000.dds"), Pack, CancellationToken.None);
+
+        using (var backup = ZipFile.OpenRead(this.backupPath))
+        {
+            Assert.Contains(backup.Entries, e => e.FullName == "Maps/z029_01.dds");
+            Assert.Contains(backup.Entries, e => e.FullName == "Maps/Warmap/w.dds");
+        }
+
+        File.Delete(this.backupPath);
+        await this.store.ApplyAsync(this.customPath, this.CreatePack("z002.dds"), Pack, CancellationToken.None);
+
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(this.backupPath)!));
+        Assert.False(File.Exists(Path.Combine(this.customPath, "maps", "z000.dds")));
+    }
+
+    [Fact]
+    public async Task ExistingBackupIsNotReplaced()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(this.backupPath)!);
+        File.WriteAllText(this.backupPath, "first backup");
+
+        await this.store.ApplyAsync(this.customPath, this.CreatePack("z000.dds"), Pack, CancellationToken.None);
+
+        Assert.Equal("first backup", File.ReadAllText(this.backupPath));
+    }
+
+    [Fact]
+    public async Task FolderWithoutMapImagesNeedsNoBackup()
+    {
+        var maps = Path.Combine(this.customPath, "Maps");
+        File.Delete(Path.Combine(maps, "z000.dds"));
+        File.Delete(Path.Combine(maps, "z029_01.dds"));
+
+        await this.store.ApplyAsync(this.customPath, this.CreatePack("z000.dds"), Pack, CancellationToken.None);
+
+        Assert.False(File.Exists(this.backupPath));
     }
 
     [Theory]
     [InlineData("../evil.dds")]
-    [InlineData("Maps/sub/x.dds")]
-    [InlineData("Maps/regions.dat")]
-    [InlineData("other/z000.dds")]
+    [InlineData("Maps/sub/z001.dds")]
+    [InlineData("Maps/tool.exe")]
+    [InlineData("Maps/Z000.DDS")]
+    [InlineData("other/z001.dds")]
     public async Task ApplyRefusesBadEntryAndChangesNothing(string badEntry)
     {
-        var zipPath = this.CreateZip(("Maps/z000.dds", "pack-z000"), (badEntry, "bad"));
+        var zipPath = this.CreateZip("Maps/z000.dds", "Maps/areas.dat", "Maps/regions.dat", badEntry);
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => this.store.ApplyAsync(this.customPath, zipPath, CancellationToken.None));
+        await this.AssertRefusedAsync(zipPath);
 
-        Assert.Equal("original-z000", File.ReadAllText(Path.Combine(this.mapsPath, "z000.dds")));
-        Assert.Equal("regions", File.ReadAllText(Path.Combine(this.mapsPath, "regions.dat")));
         Assert.False(File.Exists(Path.Combine(this.tempRoot, "ui", "evil.dds")));
-        Assert.False(File.Exists(Path.Combine(this.mapsPath, "x.dds")));
     }
 
     [Fact]
-    public async Task ApplyRefusesZipWithoutFiles()
-    {
-        var zipPath = this.CreateZip();
-
-        await Assert.ThrowsAsync<InvalidDataException>(() => this.store.ApplyAsync(this.customPath, zipPath, CancellationToken.None));
-    }
+    public async Task ApplyRefusesPackWithoutDataFiles() => await this.AssertRefusedAsync(this.CreateZip("Maps/z000.dds"));
 
     [Fact]
-    public async Task RestoreDefaultAfterApplyBringsBackOriginalFile()
+    public async Task ApplyRefusesPackWithoutImages() => await this.AssertRefusedAsync(this.CreatePack());
+
+    [Fact]
+    public async Task ApplyRefusesTruncatedDownload()
     {
-        var zipPath = this.CreateZip(("Maps/z000.dds", "pack-z000"));
-        await this.store.ApplyAsync(this.customPath, zipPath, CancellationToken.None);
+        var zipPath = this.CreatePack("z000.dds");
+        var bytes = File.ReadAllBytes(zipPath);
+        File.WriteAllBytes(zipPath, bytes[..(bytes.Length / 2)]);
 
-        var restored = await this.store.RestoreDefaultAsync(this.customPath, CancellationToken.None);
-
-        Assert.True(restored);
-        Assert.Equal("original-z000", File.ReadAllText(Path.Combine(this.mapsPath, "z000.dds")));
-        Assert.Equal("warmap", File.ReadAllText(Path.Combine(this.mapsPath, "Warmap", "w.dds")));
+        await this.AssertRefusedAsync(zipPath);
     }
 
-    private string CreateZip(params (string Name, string Content)[] entries)
+    private async Task AssertRefusedAsync(string zipPath)
+    {
+        await Assert.ThrowsAsync<InvalidDataException>(() => this.store.ApplyAsync(this.customPath, zipPath, Pack, CancellationToken.None));
+
+        Assert.Equal("Maps", Path.GetFileName(Assert.Single(Directory.GetDirectories(this.customPath))));
+        Assert.Equal("original", File.ReadAllText(Path.Combine(this.customPath, "Maps", "z000.dds")));
+        Assert.Equal("original", File.ReadAllText(Path.Combine(this.customPath, "Maps", "regions.dat")));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(this.backupPath)!));
+    }
+
+    private void CreateMaps(string folderName)
+    {
+        var maps = Path.Combine(this.customPath, folderName);
+        Directory.CreateDirectory(Path.Combine(maps, "Warmap"));
+        foreach (var name in new[] { "z000.dds", "z029_01.dds", "areas.dat", "regions.dat" })
+        {
+            File.WriteAllText(Path.Combine(maps, name), "original");
+        }
+
+        File.WriteAllText(Path.Combine(maps, "map_gitter.dds"), "gitter");
+        File.WriteAllText(Path.Combine(maps, "Warmap", "w.dds"), "warmap");
+    }
+
+    private string Read(string relativePath) => File.ReadAllText(Path.Combine(this.customPath, "maps", relativePath));
+
+    private string CreatePack(params string[] images) =>
+        this.CreateZip([.. images.Select(name => $"Maps/{name}"), "Maps/areas.dat", "Maps/regions.dat"]);
+
+    private string CreateZip(params string[] entries)
     {
         var zipPath = Path.Combine(this.tempRoot, $"{Guid.NewGuid():N}.zip");
         using var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create);
-        foreach (var (name, content) in entries)
+        foreach (var name in entries)
         {
-            var entry = archive.CreateEntry(name);
-            using var writer = new StreamWriter(entry.Open());
-            writer.Write(content);
+            using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+            writer.Write($"pack-{Path.GetFileName(name)}");
         }
 
         return zipPath;

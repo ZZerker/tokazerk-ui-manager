@@ -7,20 +7,20 @@ namespace TokaZerkUIConfig.Infrastructure;
 public sealed class GitHubMapPreviewSource(IReleaseSource releaseSource) : IMapPreviewSource
 {
     private readonly SemaphoreSlim loadLock = new(1, 1);
-    private IReadOnlyDictionary<string, byte[]>? cached;
+    private readonly Dictionary<ServerKind, IReadOnlyDictionary<string, byte[]>> cached = [];
 
-    public async Task<IReadOnlyDictionary<string, byte[]>> LoadAsync(CancellationToken ct)
+    public async Task<IReadOnlyDictionary<string, byte[]>> LoadAsync(ServerKind server, CancellationToken ct)
     {
         await this.loadLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (this.cached is not null)
+            if (this.cached.TryGetValue(server, out var hit))
             {
-                return this.cached;
+                return hit;
             }
 
             var release = await releaseSource
-                .GetLatestAsync(ReleaseRepositories.MAPS_OWNER, ReleaseRepositories.MAPS_REPO, false, ReleaseRepositories.IsMapPreviewsAsset, ct)
+                .GetNewestWithAssetAsync(ReleaseRepositories.MAPS_OWNER, ReleaseRepositories.MAPS_REPO, name => ReleaseRepositories.IsMapPreviewsAsset(name, server), ct)
                 .ConfigureAwait(false);
             if (release is null)
             {
@@ -32,7 +32,7 @@ public sealed class GitHubMapPreviewSource(IReleaseSource releaseSource) : IMapP
             {
                 await releaseSource.DownloadAsync(release.AssetUrl, tempPath, null, ct).ConfigureAwait(false);
                 var previews = await Task.Run(() => ReadPreviews(tempPath, ct), ct).ConfigureAwait(false);
-                this.cached = previews;
+                this.cached[server] = previews;
                 return previews;
             }
             finally

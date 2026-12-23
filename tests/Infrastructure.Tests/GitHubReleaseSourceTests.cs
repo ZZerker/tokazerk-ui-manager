@@ -61,6 +61,69 @@ public class GitHubReleaseSourceTests
         ]
         """;
 
+    private const string MAPS_LIST_JSON = """
+        [
+          {
+            "tag_name": "v1.3.0-blackthorn", "prerelease": false, "draft": false,
+            "assets": [ { "name": "blackthorn-ui-maps-512-nolabels.zip", "browser_download_url": "https://example.com/bt-130.zip" } ]
+          },
+          {
+            "tag_name": "v1.3.0", "prerelease": false, "draft": false,
+            "assets": [ { "name": "daoc-ui-maps-512-nolabels.zip", "browser_download_url": "https://example.com/eden-130.zip" } ]
+          },
+          {
+            "tag_name": "v1.4.0", "prerelease": true, "draft": false,
+            "assets": [ { "name": "daoc-ui-maps-512-nolabels.zip", "browser_download_url": "https://example.com/eden-140-pre.zip" } ]
+          },
+          {
+            "tag_name": "v1.1.0", "prerelease": false, "draft": false,
+            "assets": [
+              { "name": "daoc-ui-maps-512-nolabels.zip", "browser_download_url": "https://example.com/eden-110.zip" },
+              { "name": "daoc-ui-maps-previews.zip", "browser_download_url": "https://example.com/previews-110.zip" }
+            ]
+          }
+        ]
+        """;
+
+    [Theory]
+    [InlineData("daoc-ui-maps-512-nolabels.zip", "v1.3.0", "https://example.com/eden-130.zip")]
+    [InlineData("blackthorn-ui-maps-512-nolabels.zip", "v1.3.0-blackthorn", "https://example.com/bt-130.zip")]
+    [InlineData("daoc-ui-maps-previews.zip", "v1.1.0", "https://example.com/previews-110.zip")]
+    public async Task GetNewestWithAssetAsyncPicksNewestStableReleaseHoldingTheAsset(string asset, string expectedTag, string expectedUrl)
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, MAPS_LIST_JSON);
+        var source = new GitHubReleaseSource(new HttpClient(handler), new MockFileSystem());
+
+        var release = await source.GetNewestWithAssetAsync("ZZerker", "daoc-ui-maps", n => n == asset, CancellationToken.None);
+
+        Assert.NotNull(release);
+        Assert.Equal(expectedTag, release!.Tag);
+        Assert.Equal(expectedUrl, release.AssetUrl);
+        Assert.Equal("https://api.github.com/repos/ZZerker/daoc-ui-maps/releases?per_page=20", handler.LastRequest!.RequestUri!.ToString());
+    }
+
+    [Fact]
+    public async Task GetNewestWithAssetAsyncReadsVersionBehindClientSuffix()
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, MAPS_LIST_JSON);
+        var source = new GitHubReleaseSource(new HttpClient(handler), new MockFileSystem());
+
+        var release = await source.GetNewestWithAssetAsync("ZZerker", "daoc-ui-maps", n => n.StartsWith("blackthorn-"), CancellationToken.None);
+
+        Assert.Equal(new TokaZerkUIConfig.Domain.SemVer(1, 3, 0), release!.Version);
+    }
+
+    [Fact]
+    public async Task GetNewestWithAssetAsyncReturnsNullWhenNoReleaseHoldsTheAsset()
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, MAPS_LIST_JSON);
+        var source = new GitHubReleaseSource(new HttpClient(handler), new MockFileSystem());
+
+        var release = await source.GetNewestWithAssetAsync("ZZerker", "daoc-ui-maps", n => n == "blackthorn-ui-maps-previews.zip", CancellationToken.None);
+
+        Assert.Null(release);
+    }
+
     [Fact]
     public async Task GetLatestAsyncParsesReleaseJsonAndPicksMatchingAsset()
     {

@@ -181,6 +181,45 @@ public class ZipUiArchiveStoreTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InstallAsyncKeepsOnlyMapsThatTheToolInstalled(bool hasMarker)
+    {
+        var tempRoot = Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"TokaZerkUIConfig-{Guid.NewGuid():N}"));
+        var customPath = Path.Combine(tempRoot, "custom");
+        Directory.CreateDirectory(Path.Combine(customPath, "Maps"));
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(customPath, "Maps", "z000.dds"), "map");
+            if (hasMarker)
+            {
+                await File.WriteAllTextAsync(Path.Combine(customPath, "Maps", "tokazerk-maps.json"), """{"packId":"512-labels","tag":"v1.0.0"}""");
+            }
+
+            var zipPath = Path.Combine(tempRoot, "release.zip");
+            using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            {
+                archive.CreateEntry("custom/tokazerk.json").Open().Dispose();
+                archive.CreateEntry("custom/maps/Warmap/albmap.tga").Open().Dispose();
+            }
+
+            var fileSystem = new FileSystem();
+            var store = new ZipUiArchiveStore(fileSystem, new TokazerkJsonReader(fileSystem));
+
+            await store.InstallAsync(zipPath, customPath, CancellationToken.None);
+
+            var maps = Assert.Single(Directory.GetDirectories(customPath));
+            Assert.Equal("maps", Path.GetFileName(maps));
+            Assert.Equal(hasMarker, File.Exists(Path.Combine(maps, "z000.dds")));
+            Assert.True(File.Exists(Path.Combine(maps, "Warmap", "albmap.tga")));
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task InstallAsyncRejectsZipSlipEntryBeforeDeletingAnything()
     {

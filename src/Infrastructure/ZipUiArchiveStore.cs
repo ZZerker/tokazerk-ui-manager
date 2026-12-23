@@ -206,6 +206,10 @@ public sealed class ZipUiArchiveStore(IFileSystem fileSystem, IInstalledUiReader
 
     private void ClearDirectoryContents(string normalizedCustomPath)
     {
+        var keptMapsPath = MapsFolder.ReadMarker(fileSystem, normalizedCustomPath) is null
+            ? null
+            : MapsFolder.EnsureSingle(fileSystem, normalizedCustomPath);
+
         foreach (var filePath in fileSystem.Directory.GetFiles(normalizedCustomPath))
         {
             fileSystem.File.Delete(filePath);
@@ -213,7 +217,10 @@ public sealed class ZipUiArchiveStore(IFileSystem fileSystem, IInstalledUiReader
 
         foreach (var directoryPath in fileSystem.Directory.GetDirectories(normalizedCustomPath))
         {
-            fileSystem.Directory.Delete(directoryPath, recursive: true);
+            if (directoryPath != keptMapsPath)
+            {
+                fileSystem.Directory.Delete(directoryPath, recursive: true);
+            }
         }
     }
 

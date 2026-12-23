@@ -91,6 +91,12 @@ internal sealed class StubReleaseSource : IReleaseSource
         return Task.FromResult(this.ReleaseByRepo.GetValueOrDefault(repo));
     }
 
+    public Task<ReleaseInfo?> GetNewestWithAssetAsync(string owner, string repo, Func<string, bool> assetFilter, CancellationToken ct)
+    {
+        this.Filters.Add(assetFilter);
+        return Task.FromResult(this.ReleaseByRepo.GetValueOrDefault(repo));
+    }
+
     public Task DownloadAsync(string url, string destinationFile, IProgress<double>? progress, CancellationToken ct)
     {
         this.Downloads.Add((url, destinationFile));
@@ -167,18 +173,16 @@ internal sealed class StubBackupStore : IBackupStore
 internal sealed class StubMapPackStore : IMapPackStore
 {
     public List<string> Applied { get; } = [];
-    public int RestoreCalls { get; private set; }
-    public bool RestoreResult { get; set; }
+    public InstalledMapPack? Installed { get; set; }
 
-    public Task ApplyAsync(string customPath, string zipPath, CancellationToken ct)
+    public Task<InstalledMapPack?> ReadInstalledAsync(string customPath, CancellationToken ct) => Task.FromResult(this.Installed);
+
+    public Task ApplyAsync(string customPath, string zipPath, InstalledMapPack pack, CancellationToken ct)
     {
         this.Applied.Add(zipPath);
+        this.Installed = pack;
         return Task.CompletedTask;
     }
 
-    public Task<bool> RestoreDefaultAsync(string customPath, CancellationToken ct)
-    {
-        this.RestoreCalls++;
-        return Task.FromResult(this.RestoreResult);
-    }
+    public string? FindMapsFolder(string customPath) => null;
 }

@@ -1,13 +1,17 @@
 using System.IO.Abstractions;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using TokaZerkUIConfig.Domain;
 using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Infrastructure;
 
-public sealed class GitHubReleaseSource(HttpClient httpClient, IFileSystem fileSystem) : IReleaseSource
+public sealed partial class GitHubReleaseSource(HttpClient httpClient, IFileSystem fileSystem) : IReleaseSource
 {
+    [GeneratedRegex("-[A-Za-z]+$")]
+    private static partial Regex ClientSuffixRegex();
+
     private const int COPY_BUFFER_SIZE = 81920;
     private const int PAGE_SIZE = 20;
 
@@ -29,7 +33,14 @@ public sealed class GitHubReleaseSource(HttpClient httpClient, IFileSystem fileS
             return release is null ? null : ToReleaseInfo(release, assetFilter);
         }
 
-        // /releases/latest never returns pre-releases, hence the list on the beta path.
+        return await this.GetNewestAsync(owner, repo, true, assetFilter, ct).ConfigureAwait(false);
+    }
+
+    public Task<ReleaseInfo?> GetNewestWithAssetAsync(string owner, string repo, Func<string, bool> assetFilter, CancellationToken ct) =>
+        this.GetNewestAsync(owner, repo, false, assetFilter, ct);
+
+    private async Task<ReleaseInfo?> GetNewestAsync(string owner, string repo, bool includePreReleases, Func<string, bool> assetFilter, CancellationToken ct)
+    {
         using var listResponse = await SendAsync($"https://api.github.com/repos/{owner}/{repo}/releases?per_page={PAGE_SIZE}", ct).ConfigureAwait(false);
         if (listResponse is null)
         {
@@ -47,7 +58,7 @@ public sealed class GitHubReleaseSource(HttpClient httpClient, IFileSystem fileS
         }
 
         return releases
-            .Where(r => !r.Draft)
+            .Where(r => !r.Draft && (includePreReleases || !r.Prerelease))
             .Select(r => ToReleaseInfo(r, assetFilter))
             .Where(r => r is not null)
             .MaxBy(r => r!.Version);
@@ -88,7 +99,8 @@ public sealed class GitHubReleaseSource(HttpClient httpClient, IFileSystem fileS
             return null;
         }
 
-        if (!SemVer.TryParse(release.TagName, out var version))
+        if (!SemVer.TryParse(release.TagName, out var version)
+            && !SemVer.TryParse(ClientSuffixRegex().Replace(release.TagName ?? "", ""), out version))
         {
             return null;
         }

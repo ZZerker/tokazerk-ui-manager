@@ -3,19 +3,24 @@ namespace TokaZerkUIConfig.Domain;
 public static class ReleaseRepositories
 {
     public const string UI_OWNER = "tokajer";
-    public const string UI_REPO = "tokajerui";
+    public const string UI_REPO = "TokaZerkUI";
     public const string TOOL_OWNER = "ZZerker";
     public const string TOOL_REPO = "tokazerk-ui-manager";
     public const string MAPS_OWNER = "ZZerker";
     public const string MAPS_REPO = "daoc-ui-maps";
-    public const string MAP_PREVIEWS_ASSET = "daoc-ui-maps-previews.zip";
+    public const string EDEN_MAPS_PREFIX = "daoc-ui-maps";
+    public const string BLACKTHORN_MAPS_PREFIX = "blackthorn-ui-maps";
 
     public static bool IsUiAsset(string name) =>
-        name.StartsWith("TokaZerkUI-v", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+        name.StartsWith("TokaZerkUI-nomaps-v", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
-    public static bool IsMapPackAsset(string name, MapPack pack) => name.Equals(pack.AssetName, StringComparison.OrdinalIgnoreCase);
+    public static string MapAssetPrefix(ServerKind server) => server == ServerKind.Blackthorn ? BLACKTHORN_MAPS_PREFIX : EDEN_MAPS_PREFIX;
 
-    public static bool IsMapPreviewsAsset(string name) => name.Equals(MAP_PREVIEWS_ASSET, StringComparison.OrdinalIgnoreCase);
+    public static bool IsMapPackAsset(string name, MapPack pack, ServerKind server) =>
+        name.Equals(pack.AssetName(server), StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsMapPreviewsAsset(string name, ServerKind server) =>
+        name.Equals(MapAssetPrefix(server) + "-previews.zip", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsToolAsset(string name, string rid) => rid switch
     {

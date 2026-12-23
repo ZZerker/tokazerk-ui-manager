@@ -10,7 +10,7 @@ public sealed partial class InstallViewModel(
     DetectInstalls detectInstalls,
     ValidateInstall validateInstall,
     CheckForUpdates checkForUpdates,
-    InstallUi installUi) : SectionViewModel
+    UpdateUi updateUi) : SectionViewModel
 {
     private bool isLoadingToolConfig;
 
@@ -166,13 +166,16 @@ public sealed partial class InstallViewModel(
             }
 
             var progress = new Progress<double>(p => this.InstallProgress = p);
-            var result = await installUi.ExecuteAsync(customPath, check.UiRelease, progress, ct);
-            if (!result.Success)
+            var result = await updateUi.ExecuteAsync(customPath, this.SelectedInstall.Server, check.UiRelease, progress, ct);
+            if (!result.Install.Success)
             {
-                this.Error = result.Error;
+                this.Error = result.Install.Error;
             }
             else
             {
+                this.Error = result.Failed.Count == 0
+                    ? null
+                    : $"The UI is installed, but: {string.Join(Environment.NewLine, result.Failed)}";
                 this.Installed?.Invoke(this, EventArgs.Empty);
             }
         }

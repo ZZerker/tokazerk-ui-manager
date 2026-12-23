@@ -51,6 +51,8 @@ public sealed partial class FontsViewModel : SectionViewModel
 
     public WindowsViewModel WindowOptions { get; }
 
+    public event EventHandler? SelectionChanged;
+
     public int SceneWidth => SceneLayout.WIDTH;
 
     public int SceneHeight => SceneLayout.HEIGHT;
@@ -169,8 +171,6 @@ public sealed partial class FontsViewModel : SectionViewModel
 
         this.Validate();
         this.RequestRender();
-    }
-
         this.SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -178,6 +178,8 @@ public sealed partial class FontsViewModel : SectionViewModel
     {
         this.applyError = message;
         this.RefreshError();
+    }
+
     private void Validate()
     {
         var warnings = this.Current.Validate();

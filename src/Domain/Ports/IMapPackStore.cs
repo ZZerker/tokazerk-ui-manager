@@ -2,7 +2,9 @@ namespace TokaZerkUIConfig.Domain.Ports;
 
 public interface IMapPackStore
 {
-    Task ApplyAsync(string customPath, string zipPath, CancellationToken ct);
+    Task<InstalledMapPack?> ReadInstalledAsync(string customPath, CancellationToken ct);
 
-    Task<bool> RestoreDefaultAsync(string customPath, CancellationToken ct);
+    Task ApplyAsync(string customPath, string zipPath, InstalledMapPack pack, CancellationToken ct);
+
+    string? FindMapsFolder(string customPath);
 }

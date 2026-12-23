@@ -14,13 +14,29 @@ public class GitHubMapPreviewSourceTests
         var releaseSource = new StubReleaseSource(CreatePreviewZip("512-labels", "256-nolabels"));
         var source = new GitHubMapPreviewSource(releaseSource);
 
-        var first = await source.LoadAsync(CancellationToken.None);
-        var second = await source.LoadAsync(CancellationToken.None);
+        var first = await source.LoadAsync(ServerKind.Eden, CancellationToken.None);
+        var second = await source.LoadAsync(ServerKind.Eden, CancellationToken.None);
 
         Assert.Equal(["256-nolabels", "512-labels"], first.Keys.Order().ToArray());
         Assert.All(first.Values, png => Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, png[..4]));
         Assert.Same(first, second);
         Assert.Equal(1, releaseSource.DownloadCount);
+        Assert.True(releaseSource.LastFilter!("daoc-ui-maps-previews.zip"));
+    }
+
+    [Fact]
+    public async Task CachesPerServerAndAsksForThatServersPreviews()
+    {
+        var releaseSource = new StubReleaseSource(CreatePreviewZip("512-nolabels"));
+        var source = new GitHubMapPreviewSource(releaseSource);
+
+        var eden = await source.LoadAsync(ServerKind.Eden, CancellationToken.None);
+        var blackthorn = await source.LoadAsync(ServerKind.Blackthorn, CancellationToken.None);
+
+        Assert.NotSame(eden, blackthorn);
+        Assert.Equal(2, releaseSource.DownloadCount);
+        Assert.True(releaseSource.LastFilter!("blackthorn-ui-maps-previews.zip"));
+        Assert.False(releaseSource.LastFilter!("daoc-ui-maps-previews.zip"));
     }
 
     [Fact]
@@ -29,7 +45,7 @@ public class GitHubMapPreviewSourceTests
         var releaseSource = new StubReleaseSource(null) { HasRelease = false };
         var source = new GitHubMapPreviewSource(releaseSource);
 
-        var result = await source.LoadAsync(CancellationToken.None);
+        var result = await source.LoadAsync(ServerKind.Eden, CancellationToken.None);
 
         Assert.Empty(result);
         Assert.Equal(0, releaseSource.DownloadCount);
@@ -71,13 +87,18 @@ public class GitHubMapPreviewSourceTests
 
         public int DownloadCount { get; private set; }
 
-        public Task<ReleaseInfo?> GetLatestAsync(string owner, string repo, bool includePreReleases, Func<string, bool> assetFilter, CancellationToken ct)
+        public Func<string, bool>? LastFilter { get; private set; }
+
+        public Task<ReleaseInfo?> GetLatestAsync(string owner, string repo, bool includePreReleases, Func<string, bool> assetFilter, CancellationToken ct) =>
+            throw new InvalidOperationException("Previews must not use /releases/latest");
+
+        public Task<ReleaseInfo?> GetNewestWithAssetAsync(string owner, string repo, Func<string, bool> assetFilter, CancellationToken ct)
         {
             Assert.Equal(ReleaseRepositories.MAPS_OWNER, owner);
             Assert.Equal(ReleaseRepositories.MAPS_REPO, repo);
-            Assert.True(assetFilter(ReleaseRepositories.MAP_PREVIEWS_ASSET));
+            this.LastFilter = assetFilter;
             var release = this.HasRelease
-                ? new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", ReleaseRepositories.MAP_PREVIEWS_ASSET, "https://example.test/previews.zip", string.Empty)
+                ? new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", "previews.zip", "https://example.test/previews.zip", string.Empty)
                 : null;
             return Task.FromResult(release);
         }

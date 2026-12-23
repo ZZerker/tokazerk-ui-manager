@@ -41,7 +41,7 @@ public class UpdateUiTests
         var mapPackStore = new StubMapPackStore();
         var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore, BuildApplyMapPack(settingsRepository, mapPackStore));
 
-        var result = await useCase.ExecuteAsync("custom", Release, null, CancellationToken.None);
+        var result = await useCase.ExecuteAsync("custom", ServerKind.Eden, Release, null, CancellationToken.None);
 
         Assert.True(result.Install.Success);
         Assert.True(backupStore.Cleared);
@@ -69,7 +69,7 @@ public class UpdateUiTests
         var mapPackStore = new StubMapPackStore();
         var useCase = new UpdateUi(BuildInstallUi(settingsRepository), fontDefinitionStore, variantStore, settingsRepository, backupStore, BuildApplyMapPack(settingsRepository, mapPackStore));
 
-        var result = await useCase.ExecuteAsync("custom", Release, null, CancellationToken.None);
+        var result = await useCase.ExecuteAsync("custom", ServerKind.Eden, Release, null, CancellationToken.None);
 
         Assert.Contains("Fonts", result.Reapplied);
         Assert.Contains(result.Failed, f => f.StartsWith("TargetWindow", StringComparison.Ordinal));

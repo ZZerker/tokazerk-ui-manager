@@ -33,7 +33,16 @@ public class MapPackTests
     [Fact]
     public void AssetName_IncludesIdAndZipExtension()
     {
-        Assert.Equal("daoc-ui-maps-256-nolabels.zip", new MapPack(256, false).AssetName);
+        Assert.Equal("daoc-ui-maps-256-nolabels.zip", new MapPack(256, false).AssetName(ServerKind.Eden));
+    }
+
+    [Theory]
+    [InlineData(ServerKind.Eden, "daoc-ui-maps-512-nolabels.zip")]
+    [InlineData(ServerKind.Unknown, "daoc-ui-maps-512-nolabels.zip")]
+    [InlineData(ServerKind.Blackthorn, "blackthorn-ui-maps-512-nolabels.zip")]
+    public void AssetName_UsesServerPrefix(ServerKind server, string expected)
+    {
+        Assert.Equal(expected, new MapPack(512, false).AssetName(server));
     }
 
     [Fact]

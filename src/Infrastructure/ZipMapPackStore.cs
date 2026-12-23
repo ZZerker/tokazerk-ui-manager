@@ -1,87 +1,143 @@
 using System.IO.Abstractions;
 using System.IO.Compression;
+using TokaZerkUIConfig.Domain;
 using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Infrastructure;
 
-public sealed class ZipMapPackStore(IFileSystem fileSystem, IBackupStore backupStore) : IMapPackStore
+public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
 {
-    private const string MAPS_PREFIX = "Maps/";
-    private const string MAPS_FOLDER = "Maps";
-    private static readonly string[] RestorePreserve = ["Warmap", "regions.dat"];
+    private const string PACK_ROOT = "maps/";
+    private const string BACKUP_FILE = "maps-backup.zip";
 
-    public async Task ApplyAsync(string customPath, string zipPath, CancellationToken ct)
+    public Task<InstalledMapPack?> ReadInstalledAsync(string customPath, CancellationToken ct) =>
+        Task.Run(() => MapsFolder.ReadMarker(fileSystem, customPath), ct);
+
+    public string? FindMapsFolder(string customPath) => MapsFolder.FindAll(fileSystem, customPath).FirstOrDefault();
+
+    public Task ApplyAsync(string customPath, string zipPath, InstalledMapPack pack, CancellationToken ct) =>
+        Task.Run(() => this.Apply(customPath, zipPath, pack, ct), ct);
+
+    private void Apply(string customPath, string zipPath, InstalledMapPack pack, CancellationToken ct)
     {
-        var mapsPath = fileSystem.Path.GetFullPath(fileSystem.Path.Combine(customPath, MAPS_FOLDER)).TrimEnd('\\', '/');
+        var normalizedCustomPath = fileSystem.Path.GetFullPath(customPath).TrimEnd('\\', '/');
+        var uiPath = fileSystem.Path.GetDirectoryName(normalizedCustomPath)
+            ?? throw new ArgumentException("The custom UI path must have a parent directory", nameof(customPath));
+        var backupsPath = fileSystem.Path.Combine(uiPath, "backups");
+        var stagingPath = fileSystem.Path.Combine(backupsPath, $".maps-{Guid.NewGuid():N}");
 
-        var targets = await Task.Run(() => Validate(zipPath, mapsPath), ct).ConfigureAwait(false);
+        try
+        {
+            fileSystem.Directory.CreateDirectory(stagingPath);
+            this.Extract(zipPath, stagingPath, ct);
 
-        await backupStore.BackupOnceAsync(customPath, MAPS_FOLDER, ct).ConfigureAwait(false);
-
-        await Task.Run(
-            () =>
+            if (MapsFolder.ReadMarker(fileSystem, normalizedCustomPath) is null)
             {
-                fileSystem.Directory.CreateDirectory(mapsPath);
-                using var archive = ZipFile.OpenRead(zipPath);
-                foreach (var entry in archive.Entries)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if (string.IsNullOrEmpty(entry.Name))
-                    {
-                        continue;
-                    }
+                this.BackupForeignMapsOnce(normalizedCustomPath, backupsPath, ct);
+            }
 
-                    entry.ExtractToFile(targets[entry.FullName], overwrite: true);
+            ct.ThrowIfCancellationRequested();
+            var mapsPath = MapsFolder.EnsureSingle(fileSystem, normalizedCustomPath);
+            foreach (var file in fileSystem.Directory.GetFiles(mapsPath))
+            {
+                var name = fileSystem.Path.GetFileName(file);
+                if (name == MapsFolder.MARKER_FILE || MapsFolder.IsMapFile(name))
+                {
+                    fileSystem.File.Delete(file);
                 }
-            },
-            ct).ConfigureAwait(false);
+            }
+
+            foreach (var file in fileSystem.Directory.GetFiles(stagingPath))
+            {
+                fileSystem.File.Move(file, fileSystem.Path.Combine(mapsPath, fileSystem.Path.GetFileName(file)), overwrite: true);
+            }
+
+            MapsFolder.WriteMarker(fileSystem, mapsPath, pack);
+        }
+        finally
+        {
+            if (fileSystem.Directory.Exists(stagingPath))
+            {
+                fileSystem.Directory.Delete(stagingPath, recursive: true);
+            }
+        }
     }
 
-    public Task<bool> RestoreDefaultAsync(string customPath, CancellationToken ct) =>
-        backupStore.RestoreAsync(customPath, MAPS_FOLDER, RestorePreserve, ct);
-
-    private Dictionary<string, string> Validate(string zipPath, string mapsPath)
+    private void Extract(string zipPath, string stagingPath, CancellationToken ct)
     {
-        var targets = new Dictionary<string, string>(StringComparer.Ordinal);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         using var archive = ZipFile.OpenRead(zipPath);
         foreach (var entry in archive.Entries)
         {
+            ct.ThrowIfCancellationRequested();
             if (string.IsNullOrEmpty(entry.Name))
             {
                 continue;
             }
 
-            if (!entry.FullName.StartsWith(MAPS_PREFIX, StringComparison.Ordinal))
+            if (!entry.FullName.StartsWith(PACK_ROOT, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException($"The map pack entry is not under 'Maps/': {entry.FullName}");
             }
 
-            var relative = entry.FullName[MAPS_PREFIX.Length..];
-            if (relative.Contains('/') || relative.Contains('\\'))
+            var name = entry.FullName[PACK_ROOT.Length..];
+            if (name.Contains('/') || name.Contains('\\') || !MapsFolder.IsMapFile(name))
             {
-                throw new InvalidDataException($"The map pack entry is in a subfolder: {entry.FullName}");
+                throw new InvalidDataException($"The map pack contains an unexpected file: {entry.FullName}");
             }
 
-            if (string.Equals(relative, "regions.dat", StringComparison.OrdinalIgnoreCase))
+            if (!names.Add(name))
             {
-                throw new InvalidDataException("The map pack must not contain regions.dat");
+                throw new InvalidDataException($"The map pack contains a file twice: {entry.FullName}");
             }
 
-            var target = fileSystem.Path.GetFullPath(fileSystem.Path.Combine(mapsPath, relative));
-            if (!target.StartsWith(mapsPath + fileSystem.Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            {
-                throw new InvalidDataException($"The map pack entry is outside the Maps directory: {entry.FullName}");
-            }
-
-            targets[entry.FullName] = target;
+            entry.ExtractToFile(fileSystem.Path.Combine(stagingPath, name));
         }
 
-        if (targets.Count == 0)
+        if (!names.Any(MapsFolder.IsMapImage))
         {
-            throw new InvalidDataException("The map pack contains no files");
+            throw new InvalidDataException("The map pack contains no maps");
         }
 
-        return targets;
+        var missing = MapsFolder.DataFiles.Where(file => !names.Contains(file)).ToArray();
+        if (missing.Length > 0)
+        {
+            throw new InvalidDataException($"The map pack is incomplete, it has no {string.Join(" and no ", missing)}");
+        }
+    }
+
+    private void BackupForeignMapsOnce(string customPath, string backupsPath, CancellationToken ct)
+    {
+        var backupPath = fileSystem.Path.Combine(backupsPath, BACKUP_FILE);
+        var folders = MapsFolder.FindAll(fileSystem, customPath)
+            .Where(folder => fileSystem.Directory.GetFiles(folder).Any(file => MapsFolder.IsMapImage(fileSystem.Path.GetFileName(file))))
+            .ToArray();
+        if (folders.Length == 0 || fileSystem.File.Exists(backupPath))
+        {
+            return;
+        }
+
+        var temporaryPath = fileSystem.Path.Combine(backupsPath, $".{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var archive = ZipFile.Open(temporaryPath, ZipArchiveMode.Create))
+            {
+                foreach (var file in folders.SelectMany(folder => fileSystem.Directory.GetFiles(folder, "*", SearchOption.AllDirectories)))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    archive.CreateEntryFromFile(file, fileSystem.Path.GetRelativePath(customPath, file).Replace('\\', '/'));
+                }
+            }
+
+            fileSystem.File.Move(temporaryPath, backupPath);
+        }
+        finally
+        {
+            if (fileSystem.File.Exists(temporaryPath))
+            {
+                fileSystem.File.Delete(temporaryPath);
+            }
+        }
     }
 }

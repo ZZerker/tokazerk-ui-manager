@@ -15,6 +15,9 @@ internal sealed class GitHubRelease
 
     [JsonPropertyName("draft")]
     public bool Draft { get; set; }
+
+    [JsonPropertyName("prerelease")]
+    public bool Prerelease { get; set; }
 }
 
 internal sealed class GitHubAsset

@@ -15,15 +15,20 @@ public class ResetAllTests
         {
             Stored = new UiSettings(FontSettings.Default with { Large = 20 }, new VariantSelection(MapSize: "512-nolabels")),
         };
-        var useCase = new ResetAll(fontStore, variantStore, mapPackStore, settingsRepository);
+        var releaseSource = new StubReleaseSource
+        {
+            ReleaseByRepo = { [ReleaseRepositories.MAPS_REPO] = new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", "daoc-ui-maps-512-labels.zip", "https://example.test/maps.zip", "") },
+        };
+        var applyMapPack = new ApplyMapPack(releaseSource, new StubUiArchiveStore(), mapPackStore, settingsRepository);
+        var useCase = new ResetAll(fontStore, variantStore, applyMapPack, settingsRepository);
 
-        var result = await useCase.ExecuteAsync("custom", CancellationToken.None);
+        var result = await useCase.ExecuteAsync("custom", ServerKind.Eden, null, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(FontSettings.Default, fontStore.LastWritten);
         Assert.Equal(2, variantStore.Applied.Count);
         Assert.All(variantStore.Applied, a => Assert.Equal("default", a.Choice.Id));
-        Assert.Equal(1, mapPackStore.RestoreCalls);
+        Assert.Equal(new InstalledMapPack("512-labels", "v1.0.0"), mapPackStore.Installed);
         Assert.Equal(UiSettings.Default, settingsRepository.Stored);
     }
 }

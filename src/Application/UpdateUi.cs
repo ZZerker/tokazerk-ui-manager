@@ -5,7 +5,7 @@ namespace TokaZerkUIConfig.Application;
 
 public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefinitionStore, IVariantStore variantStore, ISettingsRepository settingsRepository, IBackupStore backupStore, ApplyMapPack applyMapPack)
 {
-    public async Task<UpdateUiResult> ExecuteAsync(string customPath, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
+    public async Task<UpdateUiResult> ExecuteAsync(string customPath, ServerKind server, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
     {
         var install = await installUi.ExecuteAsync(customPath, release, progress, ct).ConfigureAwait(false);
         if (!install.Success)
@@ -59,17 +59,14 @@ public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefin
         }
 
         var mapPack = MapPack.FromSetting(settings.Variants.MapSize);
-        if (mapPack != MapPack.Default)
+        var mapResult = await applyMapPack.ExecuteAsync(customPath, server, mapPack, progress, ct).ConfigureAwait(false);
+        if (mapResult.Success)
         {
-            var mapResult = await applyMapPack.ExecuteAsync(customPath, mapPack, progress, ct).ConfigureAwait(false);
-            if (mapResult.Success)
-            {
-                reapplied.Add("Maps");
-            }
-            else
-            {
-                failed.Add($"Maps: {mapResult.Error}");
-            }
+            reapplied.Add("Maps");
+        }
+        else
+        {
+            failed.Add($"Maps: {mapResult.Error}");
         }
 
         return new UpdateUiResult(install, reapplied, failed);

@@ -11,7 +11,7 @@ namespace TokaZerkUIConfig.Infrastructure;
 public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 {
     private static readonly IReadOnlyList<string> SkippedFolders =
-        ["Maps", "Maps_large", "Maps_small", "Options", "warmap", "tokazerk_config"];
+        ["maps", "Options", "warmap", "tokazerk_config"];
 
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;

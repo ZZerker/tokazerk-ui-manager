@@ -9,29 +9,26 @@ public sealed class ApplyMapPack(
     IMapPackStore mapPackStore,
     ISettingsRepository settingsRepository)
 {
-    public async Task<ApplyResult> ExecuteAsync(string customPath, MapPack pack, IProgress<double>? progress, CancellationToken ct)
+    public async Task<ApplyResult> ExecuteAsync(string customPath, ServerKind server, MapPack pack, IProgress<double>? progress, CancellationToken ct)
     {
         try
         {
-            if (pack == MapPack.Default)
-            {
-                await mapPackStore.RestoreDefaultAsync(customPath, ct).ConfigureAwait(false);
-            }
-            else
+            var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
+            if (installed?.PackId != pack.Id)
             {
                 var release = await releaseSource
-                    .GetLatestAsync(ReleaseRepositories.MAPS_OWNER, ReleaseRepositories.MAPS_REPO, false, name => ReleaseRepositories.IsMapPackAsset(name, pack), ct)
+                    .GetNewestWithAssetAsync(ReleaseRepositories.MAPS_OWNER, ReleaseRepositories.MAPS_REPO, name => ReleaseRepositories.IsMapPackAsset(name, pack, server), ct)
                     .ConfigureAwait(false);
                 if (release is null)
                 {
-                    return ApplyResult.Fail($"Map pack {pack.Id} is not published yet.");
+                    return ApplyResult.Fail($"Map pack {pack.Id} is not published for {server} yet.");
                 }
 
                 var downloadPath = archiveStore.CreateDownloadPath(customPath);
                 try
                 {
                     await releaseSource.DownloadAsync(release.AssetUrl, downloadPath, progress, ct).ConfigureAwait(false);
-                    await mapPackStore.ApplyAsync(customPath, downloadPath, ct).ConfigureAwait(false);
+                    await mapPackStore.ApplyAsync(customPath, downloadPath, new InstalledMapPack(pack.Id, release.Tag), ct).ConfigureAwait(false);
                 }
                 finally
                 {

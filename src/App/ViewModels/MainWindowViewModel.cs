@@ -45,6 +45,8 @@ public partial class MainWindowViewModel(
 
     public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, updates];
 
+    private ServerKind SelectedServer => install.SelectedInstall?.Server ?? ServerKind.Unknown;
+
     public async Task InitializeAsync(CancellationToken ct)
     {
         this.SubscribeToSelectionChanges();
@@ -72,16 +74,16 @@ public partial class MainWindowViewModel(
         var targetWindowChoiceId = windows.SelectedTargetWindowId;
         var floatTargetChoiceId = windows.SelectedFloatTargetId;
 
-        maps.ApplyProgress = 0;
-        maps.IsApplying = true;
         var fontResult = await applyFontSettings.ExecuteAsync(this.InstallPath, fonts.Current, ct);
         fonts.SetApplyError(fontResult.Success ? null : fontResult.Error ?? "Could not apply the font sizes");
 
+        maps.ApplyProgress = 0;
+        maps.IsApplying = true;
         ApplyResult mapResult;
         try
         {
             var progress = new Progress<double>(p => maps.ApplyProgress = p);
-            mapResult = await applyMapPack.ExecuteAsync(this.InstallPath, mapPack, progress, ct);
+            mapResult = await applyMapPack.ExecuteAsync(this.InstallPath, this.SelectedServer, mapPack, progress, ct);
         }
         finally
         {
@@ -108,9 +110,9 @@ public partial class MainWindowViewModel(
         windows.Error = windowError.Length == 0 ? null : windowError;
 
         this.HasUnsavedChanges = appliedSelectionRevision != this.selectionRevision
+            || !fontResult.Success
             || !mapResult.Success
             || !targetWindowResult.Success
-            || !fontResult.Success
             || !floatTargetResult.Success;
     }
 
@@ -133,9 +135,9 @@ public partial class MainWindowViewModel(
         }
 
         maps.SelectionChanged += this.OnSelectionChanged;
+        fonts.SelectionChanged += this.OnSelectionChanged;
         windows.SelectionChanged += this.OnSelectionChanged;
         install.InstallSelected += this.OnInstallSelected;
-        fonts.SelectionChanged += this.OnSelectionChanged;
         install.Installed += this.OnInstalled;
         install.UpdateChannelChanged += this.OnUpdateChannelChanged;
         updates.UpdateChannelChanged += this.OnUpdateChannelChanged;
@@ -285,8 +287,7 @@ public partial class MainWindowViewModel(
         windows.IsEnabled = true;
         this.StatusText = customPath;
 
-        await maps.LoadAsync(customPath, state, ct);
-        // Windows first: the scene render started by fonts.Load reads the selected variants.
+        await maps.LoadAsync(customPath, this.SelectedServer, state, ct);
         windows.Load(state);
         fonts.Load(customPath, state);
     }

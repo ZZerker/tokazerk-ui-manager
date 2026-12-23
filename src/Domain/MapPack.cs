@@ -8,7 +8,7 @@ public readonly record struct MapPack(int Size, bool Labels)
 
     public string Id => this.Labels ? $"{this.Size}-labels" : $"{this.Size}-nolabels";
 
-    public string AssetName => "daoc-ui-maps-" + this.Id + ".zip";
+    public string AssetName(ServerKind server) => ReleaseRepositories.MapAssetPrefix(server) + "-" + this.Id + ".zip";
 
     public static bool TryParse(string? id, out MapPack pack)
     {

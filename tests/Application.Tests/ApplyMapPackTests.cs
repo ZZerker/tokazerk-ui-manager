@@ -16,43 +16,70 @@ public class ApplyMapPackTests
 
     private void Publish() =>
         this.releaseSource.ReleaseByRepo[ReleaseRepositories.MAPS_REPO] =
-            new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", Pack.AssetName, "https://example.test/pack.zip", string.Empty);
+            new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", Pack.AssetName(ServerKind.Eden), "https://example.test/pack.zip", string.Empty);
 
     [Fact]
-    public async Task DefaultPackRestoresAndNeverCallsReleaseSource()
+    public async Task InstalledPackIsNotDownloadedAgain()
     {
-        var result = await this.CreateUseCase().ExecuteAsync("custom", MapPack.Default, null, CancellationToken.None);
+        this.mapPackStore.Installed = new InstalledMapPack(Pack.Id, "v1.0.0");
+
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, Pack, null, CancellationToken.None);
 
         Assert.True(result.Success);
-        Assert.Equal(1, this.mapPackStore.RestoreCalls);
         Assert.Empty(this.releaseSource.Filters);
-        Assert.Equal(MapPack.Default.Id, this.settingsRepository.Stored?.Variants.MapSize);
+        Assert.Empty(this.mapPackStore.Applied);
+        Assert.Equal(Pack.Id, this.settingsRepository.Stored?.Variants.MapSize);
     }
 
     [Fact]
-    public async Task NonDefaultPackDownloadsAppliesSavesAndDiscards()
+    public async Task DefaultPackIsDownloadedToo()
     {
         this.Publish();
 
-        var result = await this.CreateUseCase().ExecuteAsync("custom", Pack, null, CancellationToken.None);
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, MapPack.Default, null, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(new InstalledMapPack(MapPack.DEFAULT_ID, "v1.0.0"), this.mapPackStore.Installed);
+    }
+
+    [Fact]
+    public async Task PackDownloadsAppliesSavesAndDiscards()
+    {
+        this.Publish();
+
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, Pack, null, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(["download.zip"], this.mapPackStore.Applied);
         Assert.Equal(["DiscardDownload"], this.archiveStore.Calls);
         Assert.Equal(Pack.Id, this.settingsRepository.Stored?.Variants.MapSize);
         var filter = Assert.Single(this.releaseSource.Filters);
-        Assert.True(filter(Pack.AssetName));
-        Assert.False(filter(MapPack.Default.AssetName));
-        Assert.Equal([false], this.releaseSource.IncludePreReleaseRequests);
+        Assert.True(filter(Pack.AssetName(ServerKind.Eden)));
+        Assert.False(filter(MapPack.Default.AssetName(ServerKind.Eden)));
+        Assert.False(filter(Pack.AssetName(ServerKind.Blackthorn)));
+        Assert.Empty(this.releaseSource.IncludePreReleaseRequests);
+    }
+
+    [Fact]
+    public async Task BlackthornInstallLooksForBlackthornPack()
+    {
+        this.Publish();
+
+        await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Blackthorn, Pack, null, CancellationToken.None);
+
+        var filter = Assert.Single(this.releaseSource.Filters);
+        Assert.True(filter("blackthorn-ui-maps-1024-nolabels.zip"));
+        Assert.False(filter("daoc-ui-maps-1024-nolabels.zip"));
     }
 
     [Fact]
     public async Task MissingReleaseFailsWithoutTouchingMaps()
     {
-        var result = await this.CreateUseCase().ExecuteAsync("custom", Pack, null, CancellationToken.None);
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Blackthorn, Pack, null, CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Contains(Pack.Id, result.Error);
+        Assert.Contains("Blackthorn", result.Error);
         Assert.Empty(this.mapPackStore.Applied);
         Assert.Null(this.settingsRepository.Stored);
     }
@@ -63,7 +90,7 @@ public class ApplyMapPackTests
         this.Publish();
         this.releaseSource.DownloadException = new IOException("network down");
 
-        var result = await this.CreateUseCase().ExecuteAsync("custom", Pack, null, CancellationToken.None);
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, Pack, null, CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Equal("network down", result.Error);

@@ -22,26 +22,43 @@ public class ReleaseRepositoriesTests
     [Fact]
     public void IsMapPackAsset_MatchesOwnAssetName()
     {
-        Assert.True(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-256-nolabels.zip", new MapPack(256, false)));
+        Assert.True(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-256-nolabels.zip", new MapPack(256, false), ServerKind.Eden));
     }
 
     [Fact]
     public void IsMapPackAsset_IgnoresCase()
     {
-        Assert.True(ReleaseRepositories.IsMapPackAsset("DAOC-UI-MAPS-512-labels.ZIP", MapPack.Default));
+        Assert.True(ReleaseRepositories.IsMapPackAsset("DAOC-UI-MAPS-512-labels.ZIP", MapPack.Default, ServerKind.Eden));
     }
 
     [Fact]
     public void IsMapPackAsset_RejectsOtherPack()
     {
-        Assert.False(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-512-nolabels.zip", MapPack.Default));
-        Assert.False(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-256-labels.zip", MapPack.Default));
+        Assert.False(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-512-nolabels.zip", MapPack.Default, ServerKind.Eden));
+        Assert.False(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-256-labels.zip", MapPack.Default, ServerKind.Eden));
     }
 
     [Fact]
     public void IsMapPackAsset_RejectsUiAsset()
     {
-        Assert.False(ReleaseRepositories.IsMapPackAsset("TokaZerkUI-v1.0.12.zip", MapPack.Default));
+        Assert.False(ReleaseRepositories.IsMapPackAsset("TokaZerkUI-v1.0.12.zip", MapPack.Default, ServerKind.Eden));
+    }
+
+    [Fact]
+    public void IsMapPackAsset_KeepsClientsApart()
+    {
+        var pack = new MapPack(512, false);
+        Assert.True(ReleaseRepositories.IsMapPackAsset("blackthorn-ui-maps-512-nolabels.zip", pack, ServerKind.Blackthorn));
+        Assert.False(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-512-nolabels.zip", pack, ServerKind.Blackthorn));
+        Assert.False(ReleaseRepositories.IsMapPackAsset("blackthorn-ui-maps-512-nolabels.zip", pack, ServerKind.Eden));
+    }
+
+    [Fact]
+    public void IsMapPreviewsAsset_UsesServerPrefix()
+    {
+        Assert.True(ReleaseRepositories.IsMapPreviewsAsset("daoc-ui-maps-previews.zip", ServerKind.Eden));
+        Assert.True(ReleaseRepositories.IsMapPreviewsAsset("blackthorn-ui-maps-previews.zip", ServerKind.Blackthorn));
+        Assert.False(ReleaseRepositories.IsMapPreviewsAsset("daoc-ui-maps-previews.zip", ServerKind.Blackthorn));
     }
 
     [Fact]
@@ -69,9 +86,10 @@ public class ReleaseRepositoriesTests
     }
 
     [Fact]
-    public void IsUiAsset_AcceptsTokaZerkUiZip()
+    public void IsUiAsset_AcceptsOnlyTheZipWithoutMaps()
     {
-        Assert.True(ReleaseRepositories.IsUiAsset("TokaZerkUI-v1.0.12.zip"));
+        Assert.True(ReleaseRepositories.IsUiAsset("TokaZerkUI-nomaps-v2.0.0-beta.4.zip"));
+        Assert.False(ReleaseRepositories.IsUiAsset("TokaZerkUI-v2.0.0-beta.4.zip"));
     }
 
     [Fact]
