@@ -78,6 +78,7 @@ internal sealed class StubInstalledUiReader : IInstalledUiReader
 internal sealed class StubReleaseSource : IReleaseSource
 {
     public Dictionary<string, ReleaseInfo?> ReleaseByRepo { get; } = [];
+    public Dictionary<string, ReleaseInfo?> BetaByRepo { get; } = [];
     public List<(string Url, string DestinationFile)> Downloads { get; } = [];
     public List<string> Calls { get; } = [];
     public List<bool> IncludePreReleaseRequests { get; } = [];
@@ -88,7 +89,7 @@ internal sealed class StubReleaseSource : IReleaseSource
     {
         this.IncludePreReleaseRequests.Add(includePreReleases);
         this.Filters.Add(assetFilter);
-        return Task.FromResult(this.ReleaseByRepo.GetValueOrDefault(repo));
+        return Task.FromResult(this.ReleaseByRepo.GetValueOrDefault(repo) ?? (includePreReleases ? this.BetaByRepo.GetValueOrDefault(repo) : null));
     }
 
     public Task<ReleaseInfo?> GetNewestWithAssetAsync(string owner, string repo, Func<string, bool> assetFilter, CancellationToken ct)
@@ -105,38 +106,43 @@ internal sealed class StubReleaseSource : IReleaseSource
     }
 }
 
+internal sealed class StubToolLog : IToolLog
+{
+    public string? FilePath => null;
+
+    public void Write(string message)
+    {
+    }
+}
+
 internal sealed class StubUiArchiveStore : IUiArchiveStore
 {
     public List<string> Calls { get; } = [];
-    public bool ThrowOnVerify { get; set; }
-
-    public Task<string> ArchiveAsync(string customPath, CancellationToken ct)
-    {
-        this.Calls.Add("Archive");
-        return Task.FromResult("archive.zip");
-    }
 
     public string CreateDownloadPath(string customPath) => "download.zip";
-
-    public void Verify(string zipPath, string customPath)
-    {
-        this.Calls.Add("Verify");
-        if (this.ThrowOnVerify)
-        {
-            throw new InvalidDataException("Invalid archive");
-        }
-    }
 
     public void DiscardDownload(string downloadPath)
     {
         this.Calls.Add("DiscardDownload");
     }
 
-    public Task InstallAsync(string zipPath, string customPath, CancellationToken ct)
-    {
-        this.Calls.Add("Install");
-        return Task.CompletedTask;
-    }
+    public Task<string> ArchiveAsync(string customPath, CancellationToken ct) => throw new NotSupportedException();
+
+    public string CreateStagingPath(string customPath) => throw new NotSupportedException();
+
+    public void DiscardStaging(string stagingPath) => throw new NotSupportedException();
+
+    public Task ExtractReleaseAsync(string zipPath, string stagingPath, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task ExtractBackupAsync(string zipPath, string stagingPath, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task CopyMapsAsync(string customPath, string stagingPath, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task SwapAsync(string stagingPath, string customPath) => throw new NotSupportedException();
+
+    public IReadOnlyList<UiBackup> ListBackups(string customPath) => throw new NotSupportedException();
+
+    public void PruneOwnBackups(string customPath, string newestBackupPath) => throw new NotSupportedException();
 }
 
 internal sealed class StubPreviewRenderer : IUiPreviewRenderer

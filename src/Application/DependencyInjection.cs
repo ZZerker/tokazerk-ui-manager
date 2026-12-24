@@ -15,8 +15,9 @@ public static class DependencyInjection
         services.AddTransient<ApplyWarMaps>();
         services.AddTransient<ResetAll>();
         services.AddTransient<CheckForUpdates>();
+        services.AddTransient<FindUpdates>();
         services.AddTransient<InstallUi>();
-        services.AddTransient<UpdateUi>();
+        services.AddTransient<UpdateMaps>();
         services.AddTransient<UpdateSelf>();
 
         return services;

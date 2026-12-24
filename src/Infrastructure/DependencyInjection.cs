@@ -20,6 +20,9 @@ public static class DependencyInjection
         services.AddSingleton<IVariantStore, FileVariantStore>();
         services.AddSingleton<IInstallLocator, PlatformInstallLocator>();
         services.AddSingleton<IInstalledUiReader, TokazerkJsonReader>();
+        services.AddSingleton<ILegacyUiReader, LegacyUiReader>();
+        services.AddSingleton<IInstallGuard>(provider => new InstallGuard(provider.GetRequiredService<IFileSystem>()));
+        services.AddSingleton<IToolLog, FileToolLog>();
         services.AddSingleton<IUiArchiveStore, ZipUiArchiveStore>();
         services.AddSingleton<IUiPreviewRenderer, ForgePreviewRenderer>();
         services.AddSingleton<IMapThumbnailSource, DdsThumbnailSource>();

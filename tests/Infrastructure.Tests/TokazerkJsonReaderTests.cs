@@ -7,137 +7,92 @@ namespace TokaZerkUIConfig.Infrastructure.Tests;
 
 public class TokazerkJsonReaderTests
 {
-    [Fact]
-    public async Task ReadAsyncReturnsTokaZerkForValidMarker()
+    private const string VALID_MARKER = """{"name":"TokaZerkUI","version":"1.0.12","built":"2026-09-15"}""";
+
+    private readonly MockFileSystem fileSystem = new();
+
+    private Task<InstalledUi> ReadAsync() => new TokazerkJsonReader(this.fileSystem).ReadAsync("ui/custom", CancellationToken.None);
+
+    private void Add(string path, string content) => this.fileSystem.AddFile($"ui/{path}", new MockFileData(content));
+
+    [Theory]
+    [InlineData(VALID_MARKER, "1.0.12")]
+    [InlineData("""{"name":"TokaZerkUI","version":"1.0.12-beta.1","built":"2026-09-15"}""", "1.0.12-beta.1")]
+    public async Task ValidMarkerIsTokaZerk(string marker, string version)
     {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddDirectory("custom");
-        fileSystem.AddFile(
-            "custom/tokazerk.json",
-            new MockFileData("""{"name":"TokaZerkUI","version":"1.0.12","built":"2026-09-15"}"""));
-        var reader = new TokazerkJsonReader(fileSystem);
+        this.Add("custom/tokazerk.json", marker);
+        this.Add("custom/assets.xml", "assets");
 
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
+        var installed = await this.ReadAsync();
 
-        Assert.Equal(InstalledUiKind.TokaZerk, installedUi.Kind);
-        Assert.Equal(new SemVer(1, 0, 12), installedUi.Version);
+        Assert.Equal(InstalledUiKind.TokaZerk, installed.Kind);
+        Assert.Equal(version, installed.Version.ToString());
+    }
+
+    [Theory]
+    [InlineData("{ invalid")]
+    [InlineData("[]")]
+    [InlineData("""{"name":"TokaZerkUI","version":"1.0.12"}""")]
+    [InlineData("""{"name":"TokaZerkUI","version":"1.0.12","built":"2026-02-30"}""")]
+    [InlineData("""{"name":"TokaZerkUI","version":"1.0.12-preview","built":"2026-09-15"}""")]
+    public async Task UnreadableMarkerIsDamaged(string marker)
+    {
+        this.Add("custom/tokazerk.json", marker);
+        this.Add("custom/assets.xml", "assets");
+
+        Assert.Equal(InstalledUiKind.DamagedTokaZerk, (await this.ReadAsync()).Kind);
     }
 
     [Fact]
-    public async Task ReadAsyncReturnsOtherForMarkerlessDirectoryWithContent()
+    public async Task MissingAssetsIsDamaged()
     {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddFile("custom/assets.xml", new MockFileData("content"));
-        var reader = new TokazerkJsonReader(fileSystem);
+        this.Add("custom/tokazerk.json", VALID_MARKER);
 
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
-
-        Assert.Equal(new InstalledUi(InstalledUiKind.Other, null), installedUi);
+        Assert.Equal(InstalledUiKind.DamagedTokaZerk, (await this.ReadAsync()).Kind);
     }
 
     [Fact]
-    public async Task ReadAsyncReturnsNoneForMissingDirectory()
+    public async Task MarkerOfAnotherUiIsOther()
     {
-        var reader = new TokazerkJsonReader(new MockFileSystem());
+        this.Add("custom/tokazerk.json", """{"name":"AnotherUI","version":"1.0.12"}""");
 
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
-
-        Assert.Equal(new InstalledUi(InstalledUiKind.None, null), installedUi);
+        Assert.Equal(InstalledUiKind.Other, (await this.ReadAsync()).Kind);
     }
 
     [Fact]
-    public async Task ReadAsyncReturnsNoneForEmptyDirectory()
+    public async Task OldVersionInfoIsLegacyTokaZerk()
     {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddDirectory("custom");
-        var reader = new TokazerkJsonReader(fileSystem);
+        this.Add("custom/versioninfo.txt", "Tokajer's and Zerkers DAOC UI Eden 1.0.11\r\n\r\nWelcome 3.5");
+        this.Add("custom/assets.xml", "assets");
 
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
-
-        Assert.Equal(new InstalledUi(InstalledUiKind.None, null), installedUi);
+        Assert.Equal(new InstalledUi(InstalledUiKind.LegacyTokaZerk, new SemVer(1, 0, 11)), await this.ReadAsync());
     }
 
     [Fact]
-    public async Task ReadAsyncReturnsOtherForMalformedMarker()
+    public async Task CopyOfTheGameUiIsGameDefaultUntilOneFileDiffers()
     {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddFile("custom/tokazerk.json", new MockFileData("{ invalid"));
-        var reader = new TokazerkJsonReader(fileSystem);
+        this.Add("atlantis/uimain.xml", "main");
+        this.Add("isles/assets.xml", "assets");
+        this.Add("custom/uimain.xml", "main");
+        this.Add("custom/assets.xml", "assets");
 
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
+        Assert.Equal(InstalledUiKind.GameDefault, (await this.ReadAsync()).Kind);
 
-        Assert.Equal(new InstalledUi(InstalledUiKind.Other, null), installedUi);
+        this.Add("custom/own.xml", "own");
+
+        Assert.Equal(InstalledUiKind.Other, (await this.ReadAsync()).Kind);
     }
 
-    [Fact]
-    public async Task ReadAsyncReturnsOtherForWrongMarkerName()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MissingOrEmptyFolderIsNone(bool exists)
     {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddFile(
-            "custom/tokazerk.json",
-            new MockFileData("""{"name":"AnotherUI","version":"1.0.12"}"""));
-        var reader = new TokazerkJsonReader(fileSystem);
+        if (exists)
+        {
+            this.fileSystem.AddDirectory("ui/custom");
+        }
 
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
-
-        Assert.Equal(new InstalledUi(InstalledUiKind.Other, null), installedUi);
-    }
-
-    [Fact]
-    public async Task ReadAsyncReturnsOtherForMissingBuiltDate()
-    {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddFile(
-            "custom/tokazerk.json",
-            new MockFileData("""{"name":"TokaZerkUI","version":"1.0.12"}"""));
-        var reader = new TokazerkJsonReader(fileSystem);
-
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
-
-        Assert.Equal(new InstalledUi(InstalledUiKind.Other, null), installedUi);
-    }
-
-    [Fact]
-    public async Task ReadAsyncReturnsOtherForInvalidBuiltDate()
-    {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddFile(
-            "custom/tokazerk.json",
-            new MockFileData("""{"name":"TokaZerkUI","version":"1.0.12","built":"2026-02-30"}"""));
-        var reader = new TokazerkJsonReader(fileSystem);
-
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
-
-        Assert.Equal(new InstalledUi(InstalledUiKind.Other, null), installedUi);
-    }
-
-    [Fact]
-    public async Task ReadAsyncReturnsOtherForVersionWithTrailingGarbage()
-    {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddFile(
-            "custom/tokazerk.json",
-            new MockFileData("""{"name":"TokaZerkUI","version":"1.0.12-preview","built":"2026-09-15"}"""));
-        var reader = new TokazerkJsonReader(fileSystem);
-
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
-
-        Assert.Equal(new InstalledUi(InstalledUiKind.Other, null), installedUi);
-    }
-
-    [Fact]
-    public async Task ReadAsyncReturnsTokaZerkForBetaVersion()
-    {
-        var fileSystem = new MockFileSystem();
-        fileSystem.AddDirectory("custom");
-        fileSystem.AddFile(
-            "custom/tokazerk.json",
-            new MockFileData("""{"name":"TokaZerkUI","version":"1.0.12-beta.1","built":"2026-09-15"}"""));
-        var reader = new TokazerkJsonReader(fileSystem);
-
-        var installedUi = await reader.ReadAsync("custom", CancellationToken.None);
-
-        Assert.Equal(InstalledUiKind.TokaZerk, installedUi.Kind);
-        Assert.Equal(new SemVer(1, 0, 12, 0, 1), installedUi.Version);
+        Assert.Equal(new InstalledUi(InstalledUiKind.None, null), await this.ReadAsync());
     }
 }

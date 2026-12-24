@@ -5,11 +5,11 @@ namespace TokaZerkUIConfig.App;
 
 internal static class AppVersion
 {
-    public static SemVer Current { get; } = FromAssembly();
-
     public static string Display { get; } =
         typeof(AppVersion).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
-        ?? Current.ToString();
+        ?? "0.0.0";
+
+    public static SemVer Current { get; } = SemVer.TryParse(Display, out var version) ? version : FromAssembly();
 
     public static string Rid => System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier;
 

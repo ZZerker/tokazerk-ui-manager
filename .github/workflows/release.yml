@@ -2,6 +2,8 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+'
@@ -11,11 +13,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  release:
-    name: Build & Publish Release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
+  test:
+    name: Tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,11 +30,31 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Check tag format
+      - name: Test
+        run: dotnet test TokaZerkUIConfig.slnx --configuration Release
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read version
         run: |
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            echo "VERSION=99.0.0" >> "$GITHUB_ENV"
+            exit 0
+          fi
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || { echo "Tag '$GITHUB_REF_NAME' does not match required format vX.Y.Z or vX.Y.Z-beta.N"; exit 1; }
-          VERSION="${GITHUB_REF_NAME#v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
       - name: Publish Windows binary
         run: |
@@ -42,6 +65,33 @@ jobs:
         run: |
           dotnet publish src/App/App.csproj --configuration Release --runtime linux-x64 --self-contained true -p:Version="$VERSION" -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=true -p:TrimMode=partial --output publish/linux-x64
           cp publish/linux-x64/TokaZerkUIManager TokaZerkUIManager-linux-x64
+
+      - name: Start the Linux binary
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y xvfb libx11-6 libice6 libsm6 libfontconfig1
+          bash .github/smoke-start.sh TokaZerkUIManager-linux-x64
+
+      - name: Keep binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: binaries
+          path: |
+            TokaZerkUIManager-win-x64.exe
+            TokaZerkUIManager-linux-x64
+
+  release:
+    name: Publish Release
+    if: github.ref_type == 'tag'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: binaries
 
       - name: Publish release
         uses: softprops/action-gh-release@v2

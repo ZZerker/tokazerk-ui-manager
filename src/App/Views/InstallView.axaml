@@ -4,85 +4,163 @@
              xmlns:domain="using:TokaZerkUIConfig.Domain"
              x:Class="TokaZerkUIConfig.App.Views.InstallView"
              x:DataType="vm:InstallViewModel">
-  <StackPanel Margin="16">
-    <TextBlock Text="{Binding Title}"
-               FontSize="14"
-               FontWeight="Bold"
-               Margin="0,0,0,8" />
 
-    <TextBlock Text="Game installation"
-               Foreground="{DynamicResource TextSecondaryBrush}"
-               Margin="0,0,0,8" />
+  <UserControl.Styles>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Margin" Value="0,24,0,8" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="Width" Value="90" />
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Foreground" Value="#101010" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Padding" Value="24,10" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#4BBDB4" />
+      <Setter Property="TextBlock.Foreground" Value="#101010" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#2F8B84" />
+      <Setter Property="TextBlock.Foreground" Value="#101010" />
+    </Style>
+  </UserControl.Styles>
 
-    <ListBox ItemsSource="{Binding Installs}"
-             SelectedItem="{Binding SelectedInstall}"
-             Height="120">
-      <ListBox.ItemTemplate>
-        <DataTemplate DataType="domain:UiInstall">
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Text="{Binding GameRoot}" />
-            <TextBlock Text="{Binding Server}"
-                       IsVisible="{Binding Server, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static domain:ServerKind.Unknown}}"
-                       FontSize="11"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       Margin="8,0,0,0" />
-          </StackPanel>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+  <ScrollViewer>
+    <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" MaxWidth="768" />
+    </Grid.ColumnDefinitions>
+    <StackPanel Margin="24,16,24,24">
 
-    <Button Content="Browse..."
-            Command="{Binding BrowseCommand}"
-            HorizontalAlignment="Left"
-            Margin="0,8,0,0" />
+      <TextBlock Classes="heading" Text="Game folder" Margin="0,0,0,8" />
+      <Grid ColumnDefinitions="*,Auto" MinWidth="560">
+        <ComboBox Grid.Column="0"
+                  ItemsSource="{Binding Installs}"
+                  SelectedItem="{Binding SelectedInstall}"
+                  IsEnabled="{Binding IsIdle}"
+                  PlaceholderText="No game folder found"
+                  AutomationProperties.Name="Game folder"
+                  HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="domain:UiInstall">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding GameRoot}" />
+                <TextBlock Text="{Binding Server}"
+                           IsVisible="{Binding Server, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static domain:ServerKind.Unknown}}"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseCommand}" VerticalAlignment="Stretch" Margin="8,0,0,0" />
+      </Grid>
+      <TextBlock Classes="note"
+                 Text="Your game was not found automatically. Choose the folder that contains camelot.exe."
+                 IsVisible="{Binding HasNoInstall}" />
 
-    <TextBlock Text="{Binding Error}"
-               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
-               TextWrapping="Wrap"
-               Foreground="#E06C6C"
-               Margin="0,8,0,0" />
+      <TextBlock Classes="heading" Text="TokaZerk UI" />
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Classes="label" Text="Installed" />
+        <TextBlock Text="{Binding InstalledText}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+        <TextBlock Classes="label" Text="Available" />
+        <TextBlock Text="{Binding AvailableText}" />
+      </StackPanel>
+      <CheckBox Content="Include beta releases"
+                IsChecked="{Binding IncludeBetaReleases}"
+                IsEnabled="{Binding IsToolConfigLoaded}"
+                Margin="0,4,0,8" />
+      <TextBlock Text="{Binding ConfigError}"
+                 IsVisible="{Binding ConfigError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 TextWrapping="Wrap"
+                 Foreground="#E06C6C"
+                 Margin="0,0,0,8" />
 
-    <TextBlock Text="Installed UI"
-               Foreground="{DynamicResource TextSecondaryBrush}"
-               Margin="0,16,0,4" />
-    <TextBlock Text="{Binding InstalledUiText}" />
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding InstallCommand}" />
+        <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsInstalling}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding DisabledReason}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+      </StackPanel>
+      <TextBlock Classes="note" Text="{Binding Explanation}" />
 
-    <CheckBox Content="Include beta releases"
-              IsChecked="{Binding IncludeBetaReleases}"
-              IsEnabled="{Binding IsToolConfigLoaded}"
-              Margin="0,8,0,0" />
+      <StackPanel IsVisible="{Binding IsInstalling}" Margin="0,12,0,0" Spacing="6">
+        <TextBlock Text="{Binding StepText}" />
+        <ProgressBar Minimum="0"
+                     Maximum="1"
+                     Value="{Binding StepFraction}"
+                     IsIndeterminate="{Binding IsStepOpenEnded}"
+                     AutomationProperties.Name="Installation progress"
+                     Height="6"
+                     HorizontalAlignment="Stretch" />
+      </StackPanel>
 
-    <TextBlock Text="{Binding ConfigError}"
-               IsVisible="{Binding ConfigError, Converter={x:Static ObjectConverters.IsNotNull}}"
-               TextWrapping="Wrap"
-               Foreground="#E06C6C"
-               Margin="0,4,0,0" />
+      <Border IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"
+              BorderBrush="#E06C6C"
+              BorderThickness="1"
+              CornerRadius="2"
+              Padding="16,12"
+              Margin="0,16,0,0">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Problem.What}" Foreground="#E06C6C" FontWeight="Bold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Problem.WhatToDo}" TextWrapping="Wrap" />
+          <TextBlock Text="Nothing was changed in your game." Foreground="{DynamicResource TextSecondaryBrush}" />
+          <WrapPanel Margin="0,6,0,0">
+            <Button Content="Try again" Command="{Binding RetryCommand}" Margin="0,0,8,0" />
+            <Button Content="Install the beta" Command="{Binding InstallBetaCommand}" IsVisible="{Binding CanInstallBeta}" Margin="0,0,8,0" />
+            <Button Content="Install without new maps" Command="{Binding InstallWithoutMapsCommand}" IsVisible="{Binding CanInstallWithoutMaps}" Margin="0,0,8,0" />
+            <Button Content="Restart as administrator" Command="{Binding RestartAsAdministratorCommand}" IsVisible="{Binding CanRestartAsAdministrator}" Margin="0,0,8,0" />
+            <Button Content="Copy details" Command="{Binding CopyDetailsCommand}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
 
-    <Button Content="Install TokaZerk UI"
-            Command="{Binding InstallCommand}"
-            IsVisible="{Binding ShowInstallOffer}"
-            HorizontalAlignment="Left"
-            Margin="0,8,0,0" />
+      <SelectableTextBlock Text="{Binding ResultText}"
+                           IsVisible="{Binding ResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="{StaticResource AccentBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,16,0,0" />
 
-    <ProgressBar Minimum="0"
-                 Maximum="1"
-                 Value="{Binding InstallProgress}"
-                 IsVisible="{Binding IsInstalling}"
-                 Width="200"
-                 HorizontalAlignment="Left"
-                 Margin="0,8,0,0" />
+      <StackPanel IsVisible="{Binding HasBackups}">
+        <TextBlock Classes="heading" Text="Restore a previous UI" />
+        <Grid ColumnDefinitions="*,Auto">
+          <ComboBox Grid.Column="0"
+                    ItemsSource="{Binding Backups}"
+                    SelectedItem="{Binding SelectedBackup}"
+                    IsEnabled="{Binding IsIdle}"
+                    AutomationProperties.Name="Previous UI"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate DataType="vm:BackupRowViewModel">
+                <TextBlock Text="{Binding Text}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button Grid.Column="1" Content="Restore" Command="{Binding RestoreCommand}" VerticalAlignment="Stretch" Margin="8,0,0,0" />
+        </Grid>
+        <TextBlock Classes="note" Text="The UI you have now is saved as a zip first." />
+      </StackPanel>
 
-    <TextBlock Text="Installing..."
-               IsVisible="{Binding IsInstalling}"
-               FontSize="11"
-               Foreground="{DynamicResource TextSecondaryBrush}"
-               Margin="0,4,0,0" />
+      <TextBlock Classes="heading" Text="This tool" />
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <TextBlock Text="{Binding ToolText}" VerticalAlignment="Center" />
+        <Button Content="Update the tool" Command="{Binding UpdateToolCommand}" IsVisible="{Binding IsToolUpdateAvailable}" />
+      </StackPanel>
 
-    <TextBlock Text="The UI currently in ui/custom is zipped to ui/backups before anything is replaced."
-               IsVisible="{Binding ShowZipNotice}"
-               FontSize="11"
-               Foreground="{DynamicResource TextSecondaryBrush}"
-               TextWrapping="Wrap"
-               Margin="0,4,0,0" />
-  </StackPanel>
+    </StackPanel>
+    </Grid>
+  </ScrollViewer>
 </UserControl>

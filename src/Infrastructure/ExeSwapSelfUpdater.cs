@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Abstractions;
+using System.Reflection;
 using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Infrastructure;
@@ -15,6 +17,9 @@ public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
         var old = exe + ".old";
         var moved1 = false;
         var moved2 = false;
+
+        // The assemblies are inside the exe. None can be loaded from it any more once it is replaced.
+        LoadAllAssemblies();
 
         try
         {
@@ -38,7 +43,7 @@ public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
                     | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
             }
 
-            using var process = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
+            using var process = Process.Start(new ProcessStartInfo(exe, ISelfUpdater.RESTART_ARGUMENT) { UseShellExecute = false });
             if (process is null)
             {
                 this.RollBack(moved1, moved2, exe, old, downloadedFile);
@@ -47,10 +52,31 @@ public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
 
             return Task.FromResult(true);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch
         {
             this.RollBack(moved1, moved2, exe, old, downloadedFile);
-            return Task.FromResult(false);
+            throw;
+        }
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "References to trimmed assemblies are skipped.")]
+    private static void LoadAllAssemblies()
+    {
+        var pending = new Queue<Assembly>(AppDomain.CurrentDomain.GetAssemblies());
+        var seen = pending.Select(assembly => assembly.GetName().Name).ToHashSet();
+        while (pending.TryDequeue(out var assembly))
+        {
+            foreach (var reference in assembly.GetReferencedAssemblies().Where(reference => seen.Add(reference.Name)))
+            {
+                try
+                {
+                    pending.Enqueue(Assembly.Load(reference));
+                }
+                // Assemblies that the release build trimmed away.
+                catch (Exception ex) when (ex is FileNotFoundException or FileLoadException)
+                {
+                }
+            }
         }
     }
 
@@ -69,16 +95,20 @@ public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
 
     public void CleanupOnStart()
     {
-        var old = (Environment.ProcessPath ?? throw new InvalidOperationException("The running executable path is unknown")) + ".old";
-        try
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("The running executable path is unknown");
+        foreach (var leftover in new[] { exe + ".old", this.DownloadPath })
         {
-            if (fileSystem.File.Exists(old))
+            try
             {
-                fileSystem.File.Delete(old);
+                if (fileSystem.File.Exists(leftover))
+                {
+                    fileSystem.File.Delete(leftover);
+                }
             }
-        }
-        catch (IOException)
-        {
+            // After an update the previous program can still be closing. Windows then refuses to delete its file.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 }

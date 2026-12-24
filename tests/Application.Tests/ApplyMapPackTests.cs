@@ -88,12 +88,12 @@ public class ApplyMapPackTests
     public async Task DownloadFailureFailsAndDiscardsDownload()
     {
         this.Publish();
-        this.releaseSource.DownloadException = new IOException("network down");
+        this.releaseSource.DownloadException = new HttpRequestException("network down");
 
         var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, Pack, null, CancellationToken.None);
 
         Assert.False(result.Success);
-        Assert.Equal("network down", result.Error);
+        Assert.Contains("GitHub cannot be reached", result.Error);
         Assert.Empty(this.mapPackStore.Applied);
         Assert.Equal(["DiscardDownload"], this.archiveStore.Calls);
         Assert.Null(this.settingsRepository.Stored);

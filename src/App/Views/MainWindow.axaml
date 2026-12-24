@@ -28,9 +28,6 @@
     <DataTemplate DataType="vm:FontsViewModel">
       <views:FontsView />
     </DataTemplate>
-    <DataTemplate DataType="vm:UpdatesViewModel">
-      <views:UpdatesView />
-    </DataTemplate>
   </Window.DataTemplates>
 
   <Grid RowDefinitions="32,*,36">
@@ -83,11 +80,6 @@
         <ListBox Classes="rail"
                  ItemsSource="{Binding Sections}"
                  SelectedItem="{Binding Selected}">
-          <ListBox.Styles>
-            <Style Selector="ListBoxItem">
-              <Setter Property="IsEnabled" Value="{ReflectionBinding IsEnabled}" />
-            </Style>
-          </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate DataType="vm:SectionViewModel">
               <TextBlock Text="{Binding Title}" />
@@ -98,9 +90,18 @@
 
       <Border Grid.Column="1" Background="{StaticResource HairlineBrush}" />
 
-      <ContentControl Grid.Column="2"
-                      Content="{Binding Selected}"
-                      IsEnabled="{Binding Selected.IsEnabled}" />
+      <DockPanel Grid.Column="2">
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Spacing="12"
+                    Margin="16,16,16,0"
+                    IsVisible="{Binding !Selected.IsEnabled}">
+          <TextBlock Text="Install the TokaZerk UI first, then you can change this." VerticalAlignment="Center" />
+          <Button Content="Go to Installation" Command="{Binding ShowInstallationCommand}" />
+        </StackPanel>
+        <ContentControl Content="{Binding Selected}"
+                        IsEnabled="{Binding Selected.IsEnabled}" />
+      </DockPanel>
 
     </Grid>
 
@@ -128,6 +129,50 @@
                 Command="{Binding ApplyCommand}" />
       </Grid>
     </Grid>
+
+    <Border Grid.Row="1"
+            Grid.RowSpan="2"
+            Background="#C0101010"
+            KeyboardNavigation.TabNavigation="Cycle"
+            IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Background="{StaticResource RailSurfaceBrush}"
+              BorderBrush="{StaticResource AccentBrush}"
+              BorderThickness="1"
+              CornerRadius="4"
+              Padding="28,24"
+              Width="480"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Update available" FontSize="20" FontWeight="Bold" />
+          <TextBlock Text="{Binding Updates.Text}" TextWrapping="Wrap" LineHeight="22" />
+          <TextBlock Text="Your fonts, windows and map choices are kept. Close the game before you update."
+                     Foreground="{StaticResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+            <Button Content="Update now"
+                    Command="{Binding UpdateNowCommand}"
+                    BorderBrush="{StaticResource AccentBrush}"
+                    Foreground="{StaticResource AccentBrush}"
+                    FontWeight="Bold"
+                    FontSize="16"
+                    Padding="24,10" />
+            <Button Content="Later" Command="{Binding UpdateLaterCommand}" Padding="16,10" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border Grid.Row="1"
+            Grid.RowSpan="2"
+            Background="#E0101010"
+            IsVisible="{Binding Install.IsUpdatingTool}">
+      <StackPanel Width="420" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock Text="Updating TokaZerk UI Manager..." FontSize="20" FontWeight="Bold" />
+        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Install.ToolProgress}" Height="6" AutomationProperties.Name="Tool update progress" />
+        <TextBlock Text="It restarts by itself in a moment." Foreground="{StaticResource TextSecondaryBrush}" />
+      </StackPanel>
+    </Border>
 
   </Grid>
 

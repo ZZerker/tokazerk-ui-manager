@@ -9,6 +9,8 @@ public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
 {
     private const string PACK_ROOT = "maps/";
     private const string BACKUP_FILE = "maps-backup.zip";
+    private const string MAP_DATA_TAG = "v1.4.0";
+    private const string MAP_DATA_RESOURCE = "map-data-v1.4.0.zip";
 
     public Task<InstalledMapPack?> ReadInstalledAsync(string customPath, CancellationToken ct) =>
         Task.Run(() => MapsFolder.ReadMarker(fileSystem, customPath), ct);
@@ -29,7 +31,7 @@ public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
         try
         {
             fileSystem.Directory.CreateDirectory(stagingPath);
-            this.Extract(zipPath, stagingPath, ct);
+            this.Extract(zipPath, stagingPath, pack, ct);
 
             if (MapsFolder.ReadMarker(fileSystem, normalizedCustomPath) is null)
             {
@@ -63,7 +65,7 @@ public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
         }
     }
 
-    private void Extract(string zipPath, string stagingPath, CancellationToken ct)
+    private void Extract(string zipPath, string stagingPath, InstalledMapPack pack, CancellationToken ct)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -101,10 +103,35 @@ public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
         }
 
         var missing = MapsFolder.DataFiles.Where(file => !names.Contains(file)).ToArray();
-        if (missing.Length > 0)
+        if (missing.Length > 0 && !this.TryAddMapData(stagingPath, missing, pack))
         {
             throw new InvalidDataException($"The map pack is incomplete, it has no {string.Join(" and no ", missing)}");
         }
+    }
+
+    // The packs of v1.4.0 were published without these files. They fit only the maps of that release.
+    private bool TryAddMapData(string stagingPath, string[] missing, InstalledMapPack pack)
+    {
+        if (pack.Tag != MAP_DATA_TAG || !MapPack.TryParse(pack.PackId, out var parsed))
+        {
+            return false;
+        }
+
+        using var stream = typeof(ZipMapPackStore).Assembly.GetManifestResourceStream(MAP_DATA_RESOURCE)
+            ?? throw new InvalidOperationException($"The resource {MAP_DATA_RESOURCE} is missing");
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        foreach (var file in missing)
+        {
+            var entry = archive.GetEntry($"{parsed.Size}/{file}");
+            if (entry is null)
+            {
+                return false;
+            }
+
+            entry.ExtractToFile(fileSystem.Path.Combine(stagingPath, file));
+        }
+
+        return true;
     }
 
     private void BackupForeignMapsOnce(string customPath, string backupsPath, CancellationToken ct)

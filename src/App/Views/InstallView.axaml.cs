@@ -14,9 +14,13 @@ public partial class InstallView : UserControl
             if (this.DataContext is InstallViewModel vm)
             {
                 vm.PickFolder = this.PickFolderAsync;
+                vm.CopyText = this.CopyTextAsync;
             }
         };
     }
+
+    private Task CopyTextAsync(string text) =>
+        TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;
 
     private async Task<string?> PickFolderAsync()
     {

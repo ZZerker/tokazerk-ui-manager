@@ -11,7 +11,6 @@ public static class DependencyInjection
         services.AddTransient<MapsViewModel>();
         services.AddTransient<FontsViewModel>();
         services.AddTransient<WindowsViewModel>();
-        services.AddTransient<UpdatesViewModel>();
         services.AddTransient<MainWindowViewModel>();
 
         return services;

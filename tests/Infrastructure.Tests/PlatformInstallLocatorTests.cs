@@ -22,7 +22,26 @@ public class PlatformInstallLocatorTests
         }
     }
 
-    [Fact]
+    [Theory]
+    [InlineData("dark-age-of-camelot")]
+    [InlineData("dark-age-of-camelot-eden")]
+    [InlineData("my own name")]
+    public async Task DetectAsync_FindsLutrisInstall(string lutrisName)
+    {
+        var fileSystem = new MockFileSystem();
+        AddInstall(fileSystem, $"/home/u/Games/{lutrisName}/drive_c/Program Files (x86)/Electronic Arts/Dark Age of Camelot");
+        fileSystem.AddDirectory("/home/u/Games/no-prefix");
+        var environment = new LocatorEnvironment(null, "/home/u", null, null, IsWindows: false);
+        var locator = new PlatformInstallLocator(fileSystem, environment);
+
+        var installs = await locator.DetectAsync(CancellationToken.None);
+
+        var install = Assert.Single(installs);
+        Assert.Equal(ServerKind.Eden, install.Server);
+        Assert.Contains(lutrisName, install.GameRoot);
+    }
+
+    [WindowsFact]
     public async Task DetectAsync_FindsEdenLauncherInstall_FromConfigGameDir()
     {
         var fileSystem = new MockFileSystem();
@@ -37,7 +56,7 @@ public class PlatformInstallLocatorTests
         Assert.Contains(installs, i => i is { Source: InstallSource.EdenLauncher, Server: ServerKind.Eden });
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task DetectAsync_FindsBlackthornLauncherInstall_FromConfigGamePath()
     {
         var fileSystem = new MockFileSystem();
@@ -80,7 +99,7 @@ public class PlatformInstallLocatorTests
         Assert.Contains(installs, i => i.Source == InstallSource.PrefixScan);
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task DetectAsync_FindsWindowsWellKnownFolder()
     {
         var fileSystem = new MockFileSystem();
@@ -94,7 +113,7 @@ public class PlatformInstallLocatorTests
         Assert.Contains(installs, i => i.Source == InstallSource.WellKnown);
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task DetectAsync_CollapsesDuplicateCandidates()
     {
         var fileSystem = new MockFileSystem();
@@ -151,7 +170,7 @@ public class PlatformInstallLocatorTests
         Assert.Empty(installs);
     }
 
-    [Fact]
+    [WindowsFact]
     public void Validate_AcceptsGameRoot()
     {
         var fileSystem = new MockFileSystem();
@@ -165,7 +184,7 @@ public class PlatformInstallLocatorTests
         Assert.Equal(root, install!.GameRoot);
     }
 
-    [Fact]
+    [WindowsFact]
     public void Validate_AcceptsCustomFolder()
     {
         var fileSystem = new MockFileSystem();
@@ -179,7 +198,7 @@ public class PlatformInstallLocatorTests
         Assert.Equal(root, install!.GameRoot);
     }
 
-    [Fact]
+    [WindowsFact]
     public void Validate_AcceptsMixedSeparatorRoot_AndNormalizesGameRoot()
     {
         var fileSystem = new MockFileSystem();

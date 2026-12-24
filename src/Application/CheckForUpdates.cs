@@ -3,39 +3,32 @@ using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Application;
 
-public sealed class CheckForUpdates(IReleaseSource releaseSource, IInstalledUiReader installedUiReader, IToolConfigStore toolConfigStore)
+public sealed class CheckForUpdates(IReleaseSource releaseSource, IToolLog log)
 {
-    public async Task<UpdateCheck> ExecuteAsync(string? customPath, SemVer toolVersion, string rid, CancellationToken ct)
+    public async Task<UpdateCheck> ExecuteAsync(bool includeBeta, SemVer toolVersion, string rid, CancellationToken ct)
     {
-        var toolConfig = await toolConfigStore.LoadAsync(ct).ConfigureAwait(false);
-        var includePreReleases = toolConfig.UpdateChannel == UpdateChannel.Beta;
+        var uiRelease = await this.FindUiAsync(includeBeta, ct).ConfigureAwait(false);
+        var betaRelease = uiRelease is null && !includeBeta ? await this.FindUiAsync(true, ct).ConfigureAwait(false) : null;
 
-        SemVer? installedUiVersion = null;
-        if (customPath is not null)
+        ReleaseInfo? toolRelease = null;
+        try
         {
-            var installedUi = await installedUiReader.ReadAsync(customPath, ct).ConfigureAwait(false);
-            if (installedUi.Kind == InstalledUiKind.TokaZerk)
-            {
-                installedUiVersion = installedUi.Version;
-            }
+            toolRelease = await releaseSource.GetLatestAsync(
+                    ReleaseRepositories.TOOL_OWNER,
+                    ReleaseRepositories.TOOL_REPO,
+                    includeBeta || toolVersion.PreRelease is not null,
+                    name => ReleaseRepositories.IsToolAsset(name, rid),
+                    ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.Write($"No update check for the tool: {ex.Message}");
         }
 
-        var uiRelease = await releaseSource.GetLatestAsync(
-                ReleaseRepositories.UI_OWNER,
-                ReleaseRepositories.UI_REPO,
-                includePreReleases,
-                ReleaseRepositories.IsUiAsset,
-                ct)
-            .ConfigureAwait(false);
-
-        var toolRelease = await releaseSource.GetLatestAsync(
-                ReleaseRepositories.TOOL_OWNER,
-                ReleaseRepositories.TOOL_REPO,
-                includePreReleases,
-                name => ReleaseRepositories.IsToolAsset(name, rid),
-                ct)
-            .ConfigureAwait(false);
-
-        return new UpdateCheck(uiRelease, installedUiVersion, toolRelease, toolVersion);
+        return new UpdateCheck(uiRelease, betaRelease, toolRelease, toolVersion);
     }
+
+    private Task<ReleaseInfo?> FindUiAsync(bool includeBeta, CancellationToken ct) =>
+        releaseSource.GetLatestAsync(ReleaseRepositories.UI_OWNER, ReleaseRepositories.UI_REPO, includeBeta, ReleaseRepositories.IsUiAsset, ct);
 }

@@ -80,6 +80,11 @@ public sealed partial class GitHubReleaseSource(HttpClient httpClient, IFileSyst
 
         try
         {
+            if (IsRateLimited(response))
+            {
+                throw new InstallProblemException(InstallProblem.GitHubLimit(ReadLimitReset(response)));
+            }
+
             response.EnsureSuccessStatusCode();
         }
         catch
@@ -90,6 +95,17 @@ public sealed partial class GitHubReleaseSource(HttpClient httpClient, IFileSyst
 
         return response;
     }
+
+    private static bool IsRateLimited(HttpResponseMessage response) =>
+        response.StatusCode == System.Net.HttpStatusCode.TooManyRequests
+        || (response.StatusCode == System.Net.HttpStatusCode.Forbidden
+            && response.Headers.TryGetValues("x-ratelimit-remaining", out var remaining)
+            && remaining.First() == "0");
+
+    private static DateTimeOffset? ReadLimitReset(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("x-ratelimit-reset", out var values) && long.TryParse(values.First(), out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
 
     private static ReleaseInfo? ToReleaseInfo(GitHubRelease release, Func<string, bool> assetFilter)
     {

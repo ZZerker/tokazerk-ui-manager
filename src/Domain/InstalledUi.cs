@@ -3,6 +3,9 @@ namespace TokaZerkUIConfig.Domain;
 public enum InstalledUiKind
 {
     TokaZerk,
+    LegacyTokaZerk,
+    DamagedTokaZerk,
+    GameDefault,
     Other,
     None
 }

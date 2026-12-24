@@ -7,17 +7,21 @@ namespace TokaZerkUIConfig.Infrastructure.Tests;
 
 public class JsonToolConfigStoreTests
 {
+    private static readonly string AppData = MockUnixSupport.Path(@"C:\AppData");
+    private static readonly string ToolDirectory = MockUnixSupport.Path(@"C:\AppData\TokaZerkUIConfig");
+    private static readonly string ConfigFile = MockUnixSupport.Path(@"C:\AppData\TokaZerkUIConfig\config.json");
+
     [Fact]
     public async Task SaveUsesWindowsAppDataPath()
     {
         var fileSystem = new MockFileSystem();
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
 
         await store.SaveAsync(ToolConfig.Default, CancellationToken.None);
 
-        Assert.True(fileSystem.File.Exists(@"C:\AppData\TokaZerkUIConfig\config.json"));
-        Assert.Empty(fileSystem.Directory.GetFiles(@"C:\AppData\TokaZerkUIConfig", "*.tmp"));
+        Assert.True(fileSystem.File.Exists(ConfigFile));
+        Assert.Empty(fileSystem.Directory.GetFiles(ToolDirectory, "*.tmp"));
     }
 
     [Fact]
@@ -36,7 +40,7 @@ public class JsonToolConfigStoreTests
     public async Task LoadReturnsDefaultWhenFileIsMissing()
     {
         var fileSystem = new MockFileSystem();
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
 
         var config = await store.LoadAsync(CancellationToken.None);
@@ -48,7 +52,7 @@ public class JsonToolConfigStoreTests
     public async Task SaveThenLoadRoundTrips()
     {
         var fileSystem = new MockFileSystem();
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
         var expected = new ToolConfig(UpdateChannel.Beta, CheckForUpdatesOnStart: false);
 
@@ -62,8 +66,8 @@ public class JsonToolConfigStoreTests
     public async Task LoadReturnsDefaultWhenJsonIsMalformed()
     {
         var fileSystem = new MockFileSystem();
-        fileSystem.AddFile(@"C:\AppData\TokaZerkUIConfig\config.json", new MockFileData("{ not json"));
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        fileSystem.AddFile(ConfigFile, new MockFileData("{ not json"));
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
 
         var config = await store.LoadAsync(CancellationToken.None);
@@ -75,8 +79,8 @@ public class JsonToolConfigStoreTests
     public async Task LoadReturnsDefaultWhenJsonIsNull()
     {
         var fileSystem = new MockFileSystem();
-        fileSystem.AddFile(@"C:\AppData\TokaZerkUIConfig\config.json", new MockFileData("null"));
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        fileSystem.AddFile(ConfigFile, new MockFileData("null"));
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
 
         var config = await store.LoadAsync(CancellationToken.None);
@@ -89,9 +93,9 @@ public class JsonToolConfigStoreTests
     {
         var fileSystem = new MockFileSystem();
         fileSystem.AddFile(
-            @"C:\AppData\TokaZerkUIConfig\config.json",
+            ConfigFile,
             new MockFileData("""{"updateChannel":42,"checkForUpdatesOnStart":false}"""));
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
 
         var config = await store.LoadAsync(CancellationToken.None);
@@ -105,9 +109,9 @@ public class JsonToolConfigStoreTests
     {
         var fileSystem = new MockFileSystem();
         fileSystem.AddFile(
-            @"C:\AppData\TokaZerkUIConfig\config.json",
+            ConfigFile,
             new MockFileData("""{"updateChannel":"Nightly","checkForUpdatesOnStart":false}"""));
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
 
         var config = await store.LoadAsync(CancellationToken.None);
@@ -121,9 +125,9 @@ public class JsonToolConfigStoreTests
     {
         var fileSystem = new MockFileSystem();
         fileSystem.AddFile(
-            @"C:\AppData\TokaZerkUIConfig\config.json",
+            ConfigFile,
             new MockFileData("""{"updateChannel":null,"checkForUpdatesOnStart":false}"""));
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
 
         var config = await store.LoadAsync(CancellationToken.None);
@@ -151,10 +155,10 @@ public class JsonToolConfigStoreTests
     public async Task CancelledSavePreservesExistingConfig()
     {
         var fileSystem = new MockFileSystem();
-        var path = @"C:\AppData\TokaZerkUIConfig\config.json";
+        var path = ConfigFile;
         var original = """{"updateChannel":"Beta","checkForUpdatesOnStart":false}""";
         fileSystem.AddFile(path, new MockFileData(original));
-        var environment = new LocatorEnvironment(@"C:\AppData", null, null, null, IsWindows: true);
+        var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
@@ -163,6 +167,6 @@ public class JsonToolConfigStoreTests
             () => store.SaveAsync(ToolConfig.Default, cancellation.Token));
 
         Assert.Equal(original, fileSystem.File.ReadAllText(path));
-        Assert.Empty(fileSystem.Directory.GetFiles(@"C:\AppData\TokaZerkUIConfig", "*.tmp"));
+        Assert.Empty(fileSystem.Directory.GetFiles(ToolDirectory, "*.tmp"));
     }
 }

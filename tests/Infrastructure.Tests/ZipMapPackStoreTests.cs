@@ -111,8 +111,22 @@ public class ZipMapPackStoreTests : IDisposable
     [Fact]
     public async Task ApplyRefusesPackWithoutDataFiles() => await this.AssertRefusedAsync(this.CreateZip("Maps/z000.dds"));
 
+    [Theory]
+    [InlineData(256)]
+    [InlineData(512)]
+    [InlineData(1024)]
+    public async Task PublishedPackWithoutDataFilesGetsThoseOfItsSize(int size)
+    {
+        var pack = new InstalledMapPack(new MapPack(size, false).Id, "v1.4.0");
+
+        await this.store.ApplyAsync(this.customPath, this.CreateZip("Maps/z000.dds"), pack, CancellationToken.None);
+
+        Assert.StartsWith("; areas.dat", this.Read("areas.dat"), StringComparison.Ordinal);
+        Assert.StartsWith("; regions.dat", this.Read("regions.dat"), StringComparison.Ordinal);
+    }
+
     [Fact]
-    public async Task ApplyRefusesPackWithoutImages() => await this.AssertRefusedAsync(this.CreatePack());
+    public async Task ApplyRefusesPackWithoutImages()=> await this.AssertRefusedAsync(this.CreatePack());
 
     [Fact]
     public async Task ApplyRefusesTruncatedDownload()

@@ -13,38 +13,69 @@ public sealed class ApplyMapPack(
     {
         try
         {
-            var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
-            if (installed?.PackId != pack.Id)
-            {
-                var release = await releaseSource
-                    .GetNewestWithAssetAsync(ReleaseRepositories.MAPS_OWNER, ReleaseRepositories.MAPS_REPO, name => ReleaseRepositories.IsMapPackAsset(name, pack, server), ct)
-                    .ConfigureAwait(false);
-                if (release is null)
-                {
-                    return ApplyResult.Fail($"Map pack {pack.Id} is not published for {server} yet.");
-                }
-
-                var downloadPath = archiveStore.CreateDownloadPath(customPath);
-                try
-                {
-                    await releaseSource.DownloadAsync(release.AssetUrl, downloadPath, progress, ct).ConfigureAwait(false);
-                    await mapPackStore.ApplyAsync(customPath, downloadPath, new InstalledMapPack(pack.Id, release.Tag), ct).ConfigureAwait(false);
-                }
-                finally
-                {
-                    archiveStore.DiscardDownload(downloadPath);
-                }
-            }
-
-            var existing = await settingsRepository.LoadAsync(customPath, ct).ConfigureAwait(false) ?? UiSettings.Default;
-            var updated = existing with { Variants = existing.Variants with { MapSize = pack.Id } };
-            await settingsRepository.SaveAsync(customPath, updated, ct).ConfigureAwait(false);
-
+            await this.ApplyAsync(customPath, server, pack, progress, ct).ConfigureAwait(false);
             return ApplyResult.Ok();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            return ApplyResult.Fail(ex.Message);
+            var problem = InstallProblems.From(ex, customPath);
+            return ApplyResult.Fail($"{problem.What}. {problem.WhatToDo}");
         }
     }
+
+    public async Task<bool> IsNewestAsync(InstalledMapPack installed, ServerKind server, CancellationToken ct) =>
+        MapPack.TryParse(installed.PackId, out var pack)
+        && (await this.FindAsync(pack, server, ct).ConfigureAwait(false))?.Tag == installed.Tag;
+
+    public async Task<ReleaseInfo?> FindUpdateAsync(string customPath, ServerKind server, CancellationToken ct)
+    {
+        var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
+        if (installed is null || !MapPack.TryParse(installed.PackId, out var pack))
+        {
+            return null;
+        }
+
+        var newest = await this.FindAsync(pack, server, ct).ConfigureAwait(false);
+        return newest?.Tag == installed.Tag ? null : newest;
+    }
+
+    internal async Task ApplyAsync(string customPath, ServerKind server, MapPack pack, IProgress<double>? progress, CancellationToken ct)
+    {
+        var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
+        if (installed?.PackId != pack.Id)
+        {
+            var release = await this.FindAsync(pack, server, ct).ConfigureAwait(false)
+                ?? throw new InstallProblemException(new InstallProblem(InstallProblemCode.NoRelease, $"The map pack {pack.Id} is not published for {server} yet", "Choose another map size."));
+            await this.DownloadAsync(customPath, pack.Id, release, progress, ct).ConfigureAwait(false);
+        }
+
+        var existing = await settingsRepository.LoadAsync(customPath, ct).ConfigureAwait(false) ?? UiSettings.Default;
+        await settingsRepository.SaveAsync(customPath, existing with { Variants = existing.Variants with { MapSize = pack.Id } }, ct).ConfigureAwait(false);
+    }
+
+    internal async Task UpdateAsync(string customPath, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
+    {
+        var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
+        if (installed is not null)
+        {
+            await this.DownloadAsync(customPath, installed.PackId, release, progress, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task DownloadAsync(string customPath, string packId, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
+    {
+        var downloadPath = archiveStore.CreateDownloadPath(customPath);
+        try
+        {
+            await releaseSource.DownloadAsync(release.AssetUrl, downloadPath, progress, ct).ConfigureAwait(false);
+            await mapPackStore.ApplyAsync(customPath, downloadPath, new InstalledMapPack(packId, release.Tag), ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            archiveStore.DiscardDownload(downloadPath);
+        }
+    }
+
+    private Task<ReleaseInfo?> FindAsync(MapPack pack, ServerKind server, CancellationToken ct) =>
+        releaseSource.GetNewestWithAssetAsync(ReleaseRepositories.MAPS_OWNER, ReleaseRepositories.MAPS_REPO, name => ReleaseRepositories.IsMapPackAsset(name, pack, server), ct);
 }

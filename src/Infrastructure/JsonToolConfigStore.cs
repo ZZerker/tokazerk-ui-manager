@@ -7,7 +7,6 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 public sealed class JsonToolConfigStore(IFileSystem fileSystem, LocatorEnvironment environment) : IToolConfigStore
 {
-    private const string APP_DIRECTORY_NAME = "TokaZerkUIConfig";
     private const string CONFIG_FILE_NAME = "config.json";
 
     public async Task<ToolConfig> LoadAsync(CancellationToken ct)
@@ -65,18 +64,10 @@ public sealed class JsonToolConfigStore(IFileSystem fileSystem, LocatorEnvironme
         }
     }
 
-    private string? TryGetConfigPath()
-    {
-        var basePath = environment.IsWindows ? environment.AppData : environment.Home;
-        if (string.IsNullOrWhiteSpace(basePath))
-        {
-            return null;
-        }
-
-        return environment.IsWindows
-            ? fileSystem.Path.Combine(basePath, APP_DIRECTORY_NAME, CONFIG_FILE_NAME)
-            : fileSystem.Path.Combine(basePath, ".config", APP_DIRECTORY_NAME, CONFIG_FILE_NAME);
-    }
+    private string? TryGetConfigPath() =>
+        ConfigPaths.ToolDirectory(fileSystem, environment) is { } directory
+            ? fileSystem.Path.Combine(directory, CONFIG_FILE_NAME)
+            : null;
 
     private void TryDeleteTemporaryFile(string tempPath)
     {

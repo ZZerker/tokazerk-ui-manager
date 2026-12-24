@@ -3,7 +3,7 @@ using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Application;
 
-public sealed class UpdateSelf(IReleaseSource releaseSource, ISelfUpdater selfUpdater)
+public sealed class UpdateSelf(IReleaseSource releaseSource, ISelfUpdater selfUpdater, IToolLog log)
 {
     public async Task<ApplyResult> ExecuteAsync(ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
     {
@@ -22,6 +22,7 @@ public sealed class UpdateSelf(IReleaseSource releaseSource, ISelfUpdater selfUp
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            log.Write($"The tool could not be replaced: {ex}");
             return ApplyResult.Fail(ex.Message);
         }
     }

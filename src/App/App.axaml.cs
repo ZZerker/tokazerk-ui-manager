@@ -27,6 +27,7 @@ public partial class App : Avalonia.Application
         services.AddViewModels();
         Services = services.BuildServiceProvider();
         Services.GetRequiredService<ISelfUpdater>().CleanupOnStart();
+        var log = Services.GetRequiredService<IToolLog>();
 
         if (this.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -36,7 +37,11 @@ public partial class App : Avalonia.Application
                 DataContext = viewModel
             };
 
-            desktop.MainWindow.Opened += async (_, _) => await viewModel.InitializeAsync(CancellationToken.None);
+            desktop.MainWindow.Opened += async (_, _) =>
+            {
+                log.Write($"Started {AppVersion.Display} on {AppVersion.Rid}");
+                await viewModel.InitializeAsync(CancellationToken.None);
+            };
 
             desktop.Exit += (_, _) => (Services as IDisposable)?.Dispose();
         }

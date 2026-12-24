@@ -8,27 +8,30 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 public sealed class ZipUiArchiveStore(IFileSystem fileSystem, IInstalledUiReader installedUiReader) : IUiArchiveStore
 {
+    private const string CUSTOM_PREFIX = "custom/";
+    private const string BACKUPS_FOLDER = "backups";
+    private const string BACKUP_PATTERN = "custom-*.zip";
+    private const string OWN_BACKUP_PATTERN = "custom-tokazerk-*.zip";
+    private const string STAGING_PREFIX = ".new-";
+    private const string REPLACED_PREFIX = ".old-";
+    private const string DOWNLOAD_PREFIX = ".download-";
+    private const int SWAP_ATTEMPTS = 5;
+
+    private static readonly string[] LeftoverPrefixes = [STAGING_PREFIX, REPLACED_PREFIX, DOWNLOAD_PREFIX, ".maps-", ".warmaps-"];
+    private static readonly TimeSpan LeftoverAge = TimeSpan.FromHours(1);
+
     public async Task<string> ArchiveAsync(string customPath, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(customPath))
-        {
-            throw new ArgumentException("The custom UI path is required", nameof(customPath));
-        }
-
-        var normalizedCustomPath = fileSystem.Path.GetFullPath(customPath).TrimEnd('\\', '/');
+        var normalizedCustomPath = this.Normalize(customPath);
         if (!fileSystem.Directory.Exists(normalizedCustomPath))
         {
             throw new DirectoryNotFoundException($"Custom UI directory not found: {normalizedCustomPath}");
         }
 
-        this.ValidateArchiveTree(normalizedCustomPath, ct);
+        this.RejectLinks(normalizedCustomPath, ct);
 
         var installedUi = await installedUiReader.ReadAsync(normalizedCustomPath, ct).ConfigureAwait(false);
-        var uiPath = fileSystem.Path.GetDirectoryName(normalizedCustomPath)
-            ?? throw new ArgumentException("The custom UI path must have a parent directory", nameof(customPath));
-        var backupsPath = fileSystem.Path.Combine(uiPath, "backups");
-        fileSystem.Directory.CreateDirectory(backupsPath);
-
+        var backupsPath = this.EnsureBackupsPath(normalizedCustomPath);
         var suffix = installedUi is { Kind: InstalledUiKind.TokaZerk, Version: not null }
             ? installedUi.Version.Value.ToString()
             : DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture);
@@ -37,7 +40,6 @@ public sealed class ZipUiArchiveStore(IFileSystem fileSystem, IInstalledUiReader
 
         try
         {
-            ct.ThrowIfCancellationRequested();
             await ZipFile.CreateFromDirectoryAsync(
                     normalizedCustomPath,
                     temporaryPath,
@@ -45,107 +47,37 @@ public sealed class ZipUiArchiveStore(IFileSystem fileSystem, IInstalledUiReader
                     includeBaseDirectory: false,
                     ct)
                 .ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
 
+            var expected = fileSystem.Directory.EnumerateFiles(normalizedCustomPath, "*", SearchOption.AllDirectories).Count();
             using (var archive = ZipFile.OpenRead(temporaryPath))
             {
-                if (!archive.Entries.Any(entry => !string.IsNullOrEmpty(entry.Name)))
+                if (archive.Entries.Count(entry => !string.IsNullOrEmpty(entry.Name)) != expected)
                 {
-                    throw new InvalidDataException("The UI archive contains no files");
+                    throw new IOException("The backup of the current UI is incomplete");
                 }
             }
 
-            ct.ThrowIfCancellationRequested();
-
-            var collision = 1;
-            while (true)
+            for (var number = 1; ; number++)
             {
-                var fileName = collision == 1 ? $"{baseName}.zip" : $"{baseName}-{collision}.zip";
-                var archivePath = fileSystem.Path.Combine(backupsPath, fileName);
-                if (fileSystem.File.Exists(archivePath) || fileSystem.Directory.Exists(archivePath))
-                {
-                    collision++;
-                    continue;
-                }
-
-                try
+                var archivePath = fileSystem.Path.Combine(backupsPath, number == 1 ? $"{baseName}.zip" : $"{baseName}-{number}.zip");
+                if (!fileSystem.File.Exists(archivePath) && !fileSystem.Directory.Exists(archivePath))
                 {
                     fileSystem.File.Move(temporaryPath, archivePath);
                     return archivePath;
                 }
-                catch (IOException) when (fileSystem.File.Exists(archivePath) || fileSystem.Directory.Exists(archivePath))
-                {
-                    collision++;
-                }
             }
         }
-        catch
+        finally
         {
             if (fileSystem.File.Exists(temporaryPath))
             {
                 fileSystem.File.Delete(temporaryPath);
             }
-
-            throw;
         }
     }
 
-    private const string CUSTOM_PREFIX = "custom/";
-
-    public string CreateDownloadPath(string customPath)
-    {
-        var uiPath = fileSystem.Path.GetDirectoryName(fileSystem.Path.GetFullPath(customPath).TrimEnd('\\', '/'))
-            ?? throw new ArgumentException("The custom UI path must have a parent directory", nameof(customPath));
-        var backupsPath = fileSystem.Path.Combine(uiPath, "backups");
-        fileSystem.Directory.CreateDirectory(backupsPath);
-        return fileSystem.Path.Combine(backupsPath, $".download-{Guid.NewGuid():N}.zip");
-    }
-
-    public void Verify(string zipPath, string customPath)
-    {
-        var normalizedCustomPath = fileSystem.Path.GetFullPath(customPath).TrimEnd('\\', '/');
-
-        using var archive = ZipFile.OpenRead(zipPath);
-        var hasAnyEntry = false;
-        var hasCustomRoot = true;
-        var hasSettingsFile = false;
-        foreach (var entry in archive.Entries)
-        {
-            hasAnyEntry = true;
-            if (!entry.FullName.StartsWith(CUSTOM_PREFIX, StringComparison.Ordinal))
-            {
-                hasCustomRoot = false;
-                continue;
-            }
-
-            if (entry.FullName == $"{CUSTOM_PREFIX}tokazerk.json")
-            {
-                hasSettingsFile = true;
-            }
-
-            if (string.IsNullOrEmpty(entry.Name))
-            {
-                continue;
-            }
-
-            var target = fileSystem.Path.GetFullPath(
-                fileSystem.Path.Combine(normalizedCustomPath, entry.FullName[CUSTOM_PREFIX.Length..]));
-            if (!target.StartsWith(normalizedCustomPath + fileSystem.Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            {
-                throw new InvalidDataException($"The UI archive entry is outside the custom directory: {entry.FullName}");
-            }
-        }
-
-        if (!hasAnyEntry || !hasCustomRoot)
-        {
-            throw new InvalidDataException("The UI archive does not have a 'custom/' root");
-        }
-
-        if (!hasSettingsFile)
-        {
-            throw new InvalidDataException("The UI archive is missing custom/tokazerk.json");
-        }
-    }
+    public string CreateDownloadPath(string customPath) =>
+        fileSystem.Path.Combine(this.EnsureBackupsPath(this.Normalize(customPath)), $"{DOWNLOAD_PREFIX}{Guid.NewGuid():N}.zip");
 
     public void DiscardDownload(string downloadPath)
     {
@@ -155,115 +87,259 @@ public sealed class ZipUiArchiveStore(IFileSystem fileSystem, IInstalledUiReader
         }
     }
 
-    public Task InstallAsync(string zipPath, string customPath, CancellationToken ct)
+    public string CreateStagingPath(string customPath)
     {
-        this.Verify(zipPath, customPath);
+        var backupsPath = this.EnsureBackupsPath(this.Normalize(customPath));
+        this.DeleteLeftovers(backupsPath);
 
-        return Task.Run(
+        // The extra level keeps temporary files of the map stores inside the staging folder.
+        var stagingPath = fileSystem.Path.Combine(backupsPath, $"{STAGING_PREFIX}{Guid.NewGuid():N}", "custom");
+        fileSystem.Directory.CreateDirectory(stagingPath);
+        return stagingPath;
+    }
+
+    public void DiscardStaging(string stagingPath)
+    {
+        var workspace = fileSystem.Path.GetDirectoryName(stagingPath)!;
+        if (fileSystem.Directory.Exists(workspace))
+        {
+            fileSystem.Directory.Delete(workspace, recursive: true);
+        }
+    }
+
+    public Task ExtractReleaseAsync(string zipPath, string stagingPath, CancellationToken ct) =>
+        Task.Run(() => this.Extract(zipPath, stagingPath, CUSTOM_PREFIX, ct), ct);
+
+    public Task ExtractBackupAsync(string zipPath, string stagingPath, CancellationToken ct) =>
+        Task.Run(() => this.Extract(zipPath, stagingPath, string.Empty, ct), ct);
+
+    public Task CopyMapsAsync(string customPath, string stagingPath, CancellationToken ct) =>
+        Task.Run(
             () =>
             {
-                try
+                var source = MapsFolder.FindAll(fileSystem, customPath).FirstOrDefault();
+                if (source is null)
                 {
-                    var normalizedCustomPath = fileSystem.Path.GetFullPath(customPath).TrimEnd('\\', '/');
-                    fileSystem.Directory.CreateDirectory(normalizedCustomPath);
-                    this.ClearDirectoryContents(normalizedCustomPath);
-
-                    using var archive = ZipFile.OpenRead(zipPath);
-                    foreach (var entry in archive.Entries)
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        if (string.IsNullOrEmpty(entry.Name))
-                        {
-                            continue;
-                        }
-
-                        var relativePath = entry.FullName[CUSTOM_PREFIX.Length..];
-                        var target = fileSystem.Path.GetFullPath(fileSystem.Path.Combine(normalizedCustomPath, relativePath));
-                        if (!target.StartsWith(normalizedCustomPath + fileSystem.Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                        {
-                            throw new InvalidDataException($"The UI archive entry is outside the custom directory: {entry.FullName}");
-                        }
-
-                        var targetDirectory = fileSystem.Path.GetDirectoryName(target);
-                        if (!string.IsNullOrEmpty(targetDirectory))
-                        {
-                            fileSystem.Directory.CreateDirectory(targetDirectory);
-                        }
-
-                        entry.ExtractToFile(target, overwrite: true);
-                    }
+                    return;
                 }
-                finally
+
+                var target = MapsFolder.EnsureSingle(fileSystem, stagingPath);
+                foreach (var file in fileSystem.Directory.GetFiles(source))
                 {
-                    if (fileSystem.File.Exists(zipPath))
+                    ct.ThrowIfCancellationRequested();
+                    var name = fileSystem.Path.GetFileName(file);
+                    if (name == MapsFolder.MARKER_FILE || MapsFolder.IsMapFile(name))
                     {
-                        fileSystem.File.Delete(zipPath);
+                        fileSystem.File.Copy(file, fileSystem.Path.Combine(target, name), overwrite: true);
                     }
                 }
             },
             ct);
-    }
 
-    private void ClearDirectoryContents(string normalizedCustomPath)
+    public Task SwapAsync(string stagingPath, string customPath) => Task.Run(() => this.Swap(stagingPath, this.Normalize(customPath)));
+
+    public IReadOnlyList<UiBackup> ListBackups(string customPath)
     {
-        var keptMapsPath = MapsFolder.ReadMarker(fileSystem, normalizedCustomPath) is null
-            ? null
-            : MapsFolder.EnsureSingle(fileSystem, normalizedCustomPath);
-
-        foreach (var filePath in fileSystem.Directory.GetFiles(normalizedCustomPath))
+        var backupsPath = this.BackupsPath(this.Normalize(customPath));
+        if (!fileSystem.Directory.Exists(backupsPath))
         {
-            fileSystem.File.Delete(filePath);
+            return [];
         }
 
-        foreach (var directoryPath in fileSystem.Directory.GetDirectories(normalizedCustomPath))
+        return fileSystem.Directory.GetFiles(backupsPath, BACKUP_PATTERN)
+            .Select(path => fileSystem.FileInfo.New(path))
+            .OrderByDescending(file => file.LastWriteTime)
+            .Select(file => new UiBackup(file.FullName, file.Name, file.LastWriteTime, file.Length))
+            .ToArray();
+    }
+
+    public void PruneOwnBackups(string customPath, string newestBackupPath)
+    {
+        foreach (var path in fileSystem.Directory.GetFiles(this.BackupsPath(this.Normalize(customPath)), OWN_BACKUP_PATTERN))
         {
-            if (directoryPath != keptMapsPath)
+            if (fileSystem.Path.GetFileName(path) != fileSystem.Path.GetFileName(newestBackupPath))
             {
-                fileSystem.Directory.Delete(directoryPath, recursive: true);
+                this.TryDelete(() => fileSystem.File.Delete(path));
             }
         }
     }
 
-    private void ValidateArchiveTree(string normalizedCustomPath, CancellationToken ct)
+    private void Extract(string zipPath, string stagingPath, string prefix, CancellationToken ct)
     {
-        var pendingDirectories = new Stack<string>();
-        pendingDirectories.Push(normalizedCustomPath);
-
-        while (pendingDirectories.TryPop(out var directoryPath))
+        var root = this.Normalize(stagingPath);
+        var files = 0;
+        using var archive = ZipFile.OpenRead(zipPath);
+        foreach (var entry in archive.Entries)
         {
             ct.ThrowIfCancellationRequested();
-            this.ValidateEntry(normalizedCustomPath, directoryPath);
-
-            foreach (var entryPath in fileSystem.Directory.EnumerateFileSystemEntries(directoryPath))
+            if (!entry.FullName.StartsWith(prefix, StringComparison.Ordinal))
             {
-                ct.ThrowIfCancellationRequested();
-                var normalizedEntryPath = fileSystem.Path.GetFullPath(entryPath);
-                var attributes = this.ValidateEntry(normalizedCustomPath, normalizedEntryPath);
-                if ((attributes & FileAttributes.Directory) != 0)
+                throw new InvalidDataException($"The UI archive has an entry outside '{prefix}': {entry.FullName}");
+            }
+
+            var target = fileSystem.Path.GetFullPath(fileSystem.Path.Combine(root, entry.FullName[prefix.Length..]));
+            if (string.IsNullOrEmpty(entry.Name))
+            {
+                continue;
+            }
+
+            if (!target.StartsWith(root + fileSystem.Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException($"The UI archive entry is outside the custom directory: {entry.FullName}");
+            }
+
+            fileSystem.Directory.CreateDirectory(fileSystem.Path.GetDirectoryName(target)!);
+            entry.ExtractToFile(target, overwrite: true);
+            files++;
+        }
+
+        if (files == 0)
+        {
+            throw new InvalidDataException("The UI archive contains no files");
+        }
+    }
+
+    private void Swap(string stagingPath, string customPath)
+    {
+        string? replacedPath = null;
+        if (fileSystem.Directory.Exists(customPath))
+        {
+            replacedPath = fileSystem.Path.Combine(this.EnsureBackupsPath(customPath), $"{REPLACED_PREFIX}{Guid.NewGuid():N}");
+            this.MoveWithRetry(customPath, replacedPath, customPath);
+        }
+
+        try
+        {
+            this.MoveWithRetry(stagingPath, customPath, customPath);
+        }
+        catch
+        {
+            if (replacedPath is not null)
+            {
+                this.MoveWithRetry(replacedPath, customPath, customPath);
+            }
+
+            throw;
+        }
+
+        if (replacedPath is not null)
+        {
+            this.TryDelete(() => this.DeleteFolder(replacedPath));
+        }
+    }
+
+    // Virus scanners and the search index hold new files for a moment.
+    private void MoveWithRetry(string source, string target, string shownPath)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                fileSystem.Directory.Move(source, target);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == SWAP_ATTEMPTS)
                 {
-                    pendingDirectories.Push(normalizedEntryPath);
+                    throw new InstallProblemException(InstallProblem.FileInUse(shownPath, ex.ToString()), ex);
+                }
+
+                Thread.Sleep(200 * attempt);
+            }
+        }
+    }
+
+    private void DeleteLeftovers(string backupsPath)
+    {
+        foreach (var path in fileSystem.Directory.GetFileSystemEntries(backupsPath))
+        {
+            var name = fileSystem.Path.GetFileName(path);
+            var isTemporary = LeftoverPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal));
+            if (!isTemporary || fileSystem.File.GetLastWriteTimeUtc(path) > DateTime.UtcNow - LeftoverAge)
+            {
+                continue;
+            }
+
+            this.TryDelete(() =>
+            {
+                if (fileSystem.Directory.Exists(path))
+                {
+                    this.DeleteFolder(path);
+                }
+                else
+                {
+                    fileSystem.File.Delete(path);
+                }
+            });
+        }
+    }
+
+    private void DeleteFolder(string path)
+    {
+        foreach (var file in fileSystem.Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+        {
+            var attributes = fileSystem.File.GetAttributes(file);
+            if (attributes.HasFlag(FileAttributes.ReadOnly))
+            {
+                fileSystem.File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+            }
+        }
+
+        fileSystem.Directory.Delete(path, recursive: true);
+    }
+
+    private void TryDelete(Action delete)
+    {
+        try
+        {
+            delete();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private void RejectLinks(string customPath, CancellationToken ct)
+    {
+        var pending = new Stack<string>();
+        pending.Push(customPath);
+        while (pending.TryPop(out var path))
+        {
+            ct.ThrowIfCancellationRequested();
+            var attributes = fileSystem.File.GetAttributes(path);
+            if (attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                throw new InstallProblemException(InstallProblem.LinkedFolder(path));
+            }
+
+            if (attributes.HasFlag(FileAttributes.Directory))
+            {
+                foreach (var entry in fileSystem.Directory.EnumerateFileSystemEntries(path))
+                {
+                    pending.Push(entry);
                 }
             }
         }
     }
 
-    private FileAttributes ValidateEntry(string normalizedCustomPath, string entryPath)
+    private string Normalize(string customPath)
     {
-        var relativePath = fileSystem.Path.GetRelativePath(normalizedCustomPath, entryPath);
-        if (fileSystem.Path.IsPathRooted(relativePath)
-            || relativePath == ".."
-            || relativePath.StartsWith("../", StringComparison.Ordinal)
-            || relativePath.StartsWith(@"..\", StringComparison.Ordinal))
-        {
-            throw new InvalidDataException($"The UI archive entry is outside the custom directory: {entryPath}");
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(customPath);
+        return fileSystem.Path.GetFullPath(customPath).TrimEnd('\\', '/');
+    }
 
-        var attributes = fileSystem.File.GetAttributes(entryPath);
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
-        {
-            throw new InvalidDataException($"The UI archive cannot contain a reparse point: {entryPath}");
-        }
+    private string BackupsPath(string normalizedCustomPath)
+    {
+        var uiPath = fileSystem.Path.GetDirectoryName(normalizedCustomPath)
+            ?? throw new ArgumentException("The custom UI path must have a parent directory", nameof(normalizedCustomPath));
+        return fileSystem.Path.Combine(uiPath, BACKUPS_FOLDER);
+    }
 
-        return attributes;
+    private string EnsureBackupsPath(string normalizedCustomPath)
+    {
+        var backupsPath = this.BackupsPath(normalizedCustomPath);
+        fileSystem.Directory.CreateDirectory(backupsPath);
+        return backupsPath;
     }
 }

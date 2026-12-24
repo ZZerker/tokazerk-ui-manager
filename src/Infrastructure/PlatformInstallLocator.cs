@@ -254,6 +254,7 @@ public sealed class PlatformInstallLocator(IFileSystem fileSystem, LocatorEnviro
         if (!string.IsNullOrEmpty(environment.Home))
         {
             prefixes.Add(fileSystem.Path.Combine(environment.Home, ".wine"));
+            prefixes.AddRange(this.LutrisPrefixCandidates(environment.Home));
             prefixes.Add(fileSystem.Path.Combine(environment.Home, ".steam", "steam", "steamapps", "compatdata"));
             prefixes.Add(fileSystem.Path.Combine(environment.Home, ".local", "share", "Steam", "steamapps", "compatdata"));
             prefixes.Add(fileSystem.Path.Combine(environment.Home, ".var", "app", "com.valvesoftware.Steam", "data", "Steam", "steamapps", "compatdata"));
@@ -268,39 +269,31 @@ public sealed class PlatformInstallLocator(IFileSystem fileSystem, LocatorEnviro
         }
     }
 
+    private IEnumerable<string> LutrisPrefixCandidates(string home) =>
+        this.SubdirectoriesOf(fileSystem.Path.Combine(home, "Games"))
+            .Where(gameDir => fileSystem.Directory.Exists(fileSystem.Path.Combine(gameDir, "drive_c")));
+
     private IEnumerable<string> ExpandCompatDataPrefixes(string prefix)
     {
         if (!prefix.Contains("compatdata", StringComparison.OrdinalIgnoreCase))
         {
-            yield return prefix;
-            yield break;
+            return [prefix];
         }
 
-        string[] appDirs;
+        return this.SubdirectoriesOf(prefix)
+            .Select(appDir => fileSystem.Path.Combine(appDir, "pfx"))
+            .Where(fileSystem.Directory.Exists);
+    }
+
+    private string[] SubdirectoriesOf(string path)
+    {
         try
         {
-            appDirs = fileSystem.Directory.GetDirectories(prefix);
+            return fileSystem.Directory.Exists(path) ? fileSystem.Directory.GetDirectories(path) : [];
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            yield break;
-        }
-        catch (IOException)
-        {
-            yield break;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            yield break;
-        }
-
-        foreach (var appDir in appDirs)
-        {
-            var pfx = fileSystem.Path.Combine(appDir, "pfx");
-            if (fileSystem.Directory.Exists(pfx))
-            {
-                yield return pfx;
-            }
+            return [];
         }
     }
 

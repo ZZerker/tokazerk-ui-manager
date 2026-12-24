@@ -5,51 +5,49 @@ namespace TokaZerkUIConfig.Application.Tests;
 
 public class CheckForUpdatesTests
 {
+    private readonly StubReleaseSource releaseSource = new();
+
+    private Task<UpdateCheck> CheckAsync(bool includeBeta) =>
+        new CheckForUpdates(this.releaseSource, new StubToolLog()).ExecuteAsync(includeBeta, new SemVer(1, 0, 0), "win-x64", CancellationToken.None);
+
     [Fact]
-    public async Task BetaChannelInToolConfigRequestsPreReleasesWhenCustomPathIsNull()
+    public async Task BetaChannelRequestsPreReleases()
     {
-        var releaseSource = new StubReleaseSource();
-        var installedUiReader = new StubInstalledUiReader();
-        var toolConfigStore = new StubToolConfigStore { Stored = new ToolConfig(UpdateChannel.Beta) };
-        var useCase = new CheckForUpdates(releaseSource, installedUiReader, toolConfigStore);
+        await this.CheckAsync(includeBeta: true);
 
-        await useCase.ExecuteAsync(null, new SemVer(1, 0, 0), "win-x64", CancellationToken.None);
-
-        Assert.Equal(new[] { true, true }, releaseSource.IncludePreReleaseRequests);
+        Assert.Equal([true, true], this.releaseSource.IncludePreReleaseRequests);
     }
 
     [Fact]
-    public async Task UiUpdateAvailableComparesReleaseAgainstInstalledVersion()
+    public async Task ABetaToolLooksForNewerBetasOfItself()
     {
-        var releaseSource = new StubReleaseSource();
-        releaseSource.ReleaseByRepo[ReleaseRepositories.UI_REPO] =
-            new ReleaseInfo(new SemVer(1, 0, 12), "v1.0.12", "TokaZerkUI-v1.0.12.zip", "https://example.test/ui.zip", "");
-        var installedUiReader = new StubInstalledUiReader { InstalledUi = new InstalledUi(InstalledUiKind.TokaZerk, new SemVer(1, 0, 11)) };
-        var toolConfigStore = new StubToolConfigStore();
-        var useCase = new CheckForUpdates(releaseSource, installedUiReader, toolConfigStore);
+        this.releaseSource.ReleaseByRepo[ReleaseRepositories.UI_REPO] =
+            new ReleaseInfo(new SemVer(2, 0, 0), "v2.0.0", "ui.zip", "https://example.test/ui.zip", "");
 
-        var check = await useCase.ExecuteAsync("custom", new SemVer(1, 0, 0), "win-x64", CancellationToken.None);
+        await new CheckForUpdates(this.releaseSource, new StubToolLog())
+            .ExecuteAsync(includeBeta: false, new SemVer(1, 0, 0, 0, 3), "win-x64", CancellationToken.None);
 
-        Assert.True(check.UiUpdateAvailable);
+        Assert.Equal([false, true], this.releaseSource.IncludePreReleaseRequests);
+    }
 
-        installedUiReader.InstalledUi = new InstalledUi(InstalledUiKind.TokaZerk, new SemVer(1, 0, 12));
-        var equalCheck = await useCase.ExecuteAsync("custom", new SemVer(1, 0, 0), "win-x64", CancellationToken.None);
+    [Fact]
+    public async Task MissingStableReleaseLooksForABeta()
+    {
+        var beta = new ReleaseInfo(new SemVer(2, 0, 0, 0, 7), "v2.0.0-beta.7", "ui.zip", "https://example.test/ui.zip", "");
+        this.releaseSource.BetaByRepo[ReleaseRepositories.UI_REPO] = beta;
 
-        Assert.False(equalCheck.UiUpdateAvailable);
+        var check = await this.CheckAsync(includeBeta: false);
+
+        Assert.Null(check.UiRelease);
+        Assert.Equal(beta, check.UiBetaRelease);
     }
 
     [Fact]
     public async Task ToolUpdateAvailableComparesReleaseAgainstToolVersion()
     {
-        var releaseSource = new StubReleaseSource();
-        releaseSource.ReleaseByRepo[ReleaseRepositories.TOOL_REPO] =
+        this.releaseSource.ReleaseByRepo[ReleaseRepositories.TOOL_REPO] =
             new ReleaseInfo(new SemVer(2, 0, 0), "v2.0.0", "TokaZerkUIManager-win-x64.exe", "https://example.test/tool.exe", "");
-        var installedUiReader = new StubInstalledUiReader();
-        var toolConfigStore = new StubToolConfigStore();
-        var useCase = new CheckForUpdates(releaseSource, installedUiReader, toolConfigStore);
 
-        var check = await useCase.ExecuteAsync("custom", new SemVer(1, 0, 0), "win-x64", CancellationToken.None);
-
-        Assert.True(check.ToolUpdateAvailable);
+        Assert.True((await this.CheckAsync(includeBeta: false)).ToolUpdateAvailable);
     }
 }

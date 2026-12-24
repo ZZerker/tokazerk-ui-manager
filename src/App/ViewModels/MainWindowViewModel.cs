@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TokaZerkUIConfig.Application;
@@ -11,7 +12,6 @@ public partial class MainWindowViewModel(
     MapsViewModel maps,
     FontsViewModel fonts,
     WindowsViewModel windows,
-    UpdatesViewModel updates,
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
     ApplyMapPack applyMapPack,
@@ -20,7 +20,6 @@ public partial class MainWindowViewModel(
     IToolConfigStore toolConfigStore) : ObservableObject
 {
     private int selectionRevision;
-    private int pendingToolConfigSaves;
     private bool selectionEventsSubscribed;
     private readonly SemaphoreSlim toolConfigLock = new(1, 1);
     private ToolConfig toolConfig = ToolConfig.Default;
@@ -44,7 +43,12 @@ public partial class MainWindowViewModel(
     [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
     private bool hasUnsavedChanges;
 
-    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, updates];
+    [ObservableProperty]
+    private AvailableUpdates? updates;
+
+    public InstallViewModel Install => install;
+
+    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts];
 
     private ServerKind SelectedServer => install.SelectedInstall?.Server ?? ServerKind.Unknown;
 
@@ -52,6 +56,7 @@ public partial class MainWindowViewModel(
     {
         this.SubscribeToSelectionChanges();
         await this.LoadToolConfigAsync(ct);
+        var updateCheck = install.CheckForUpdatesAsync();
 
         await install.DetectAsync(ct);
         this.InstallPath = install.SelectedInstall?.CustomPath;
@@ -60,9 +65,36 @@ public partial class MainWindowViewModel(
         {
             await this.RefreshSectionsAsync(ct);
         }
+
+        await updateCheck;
+        if (AppRestart.CanUpdateItself && install.UpdateToolCommand.CanExecute(null))
+        {
+            await install.UpdateToolCommand.ExecuteAsync(null);
+            if (install.IsUpdatingTool)
+            {
+                return;
+            }
+        }
+
+        var updates = await install.FindUpdatesAsync(ct);
+        this.Updates = updates is { Any: true } && !install.IsInstalling ? updates : null;
     }
 
-    [RelayCommand(CanExecute = nameof(HasUnsavedChanges))]
+    [RelayCommand]
+    private Task UpdateNowAsync()
+    {
+        var updates = this.Updates;
+        this.Updates = null;
+        this.Selected = install;
+        return updates is null ? Task.CompletedTask : install.StartUpdatesAsync(updates);
+    }
+
+    [RelayCommand]
+    private void UpdateLater() => this.Updates = null;
+
+    private bool CanChange() => this.HasUnsavedChanges && !install.IsInstalling;
+
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ApplyAsync(CancellationToken ct)
     {
         if (this.InstallPath is null || !maps.IsEnabled)
@@ -70,6 +102,19 @@ public partial class MainWindowViewModel(
             return;
         }
 
+        install.IsApplyingChanges = true;
+        try
+        {
+            await this.ApplyChangesAsync(this.InstallPath, ct);
+        }
+        finally
+        {
+            install.IsApplyingChanges = false;
+        }
+    }
+
+    private async Task ApplyChangesAsync(string customPath, CancellationToken ct)
+    {
         var appliedSelectionRevision = this.selectionRevision;
         var mapPack = maps.SelectedPack;
         var warMaps = maps.SelectedWarMaps;
@@ -77,7 +122,7 @@ public partial class MainWindowViewModel(
         var targetWindowChoiceId = windows.SelectedTargetWindowId;
         var floatTargetChoiceId = windows.SelectedFloatTargetId;
 
-        var fontResult = await applyFontSettings.ExecuteAsync(this.InstallPath, fonts.Current, ct);
+        var fontResult = await applyFontSettings.ExecuteAsync(customPath,fonts.Current, ct);
         fonts.SetApplyError(fontResult.Success ? null : fontResult.Error ?? "Could not apply the font sizes");
 
         maps.ApplyProgress = 0;
@@ -87,8 +132,8 @@ public partial class MainWindowViewModel(
         try
         {
             var progress = new Progress<double>(p => maps.ApplyProgress = p);
-            mapResult = await applyMapPack.ExecuteAsync(this.InstallPath, this.SelectedServer, mapPack, progress, ct);
-            warMapResult = await applyWarMaps.ExecuteAsync(this.InstallPath, this.SelectedServer, warMaps, ct);
+            mapResult = await applyMapPack.ExecuteAsync(customPath, this.SelectedServer, mapPack, progress, ct);
+            warMapResult = await applyWarMaps.ExecuteAsync(customPath,this.SelectedServer, warMaps, ct);
         }
         finally
         {
@@ -96,17 +141,17 @@ public partial class MainWindowViewModel(
         }
 
         var floatingBarsResult = await applyVariant.ExecuteAsync(
-            this.InstallPath,
+            customPath,
             VariantKind.FloatingBars,
             floatingBarsChoiceId,
             ct);
         var targetWindowResult = await applyVariant.ExecuteAsync(
-            this.InstallPath,
+            customPath,
             VariantKind.TargetWindow,
             targetWindowChoiceId,
             ct);
         var floatTargetResult = await applyVariant.ExecuteAsync(
-            this.InstallPath,
+            customPath,
             VariantKind.FloatTarget,
             floatTargetChoiceId,
             ct);
@@ -132,7 +177,7 @@ public partial class MainWindowViewModel(
             || !floatTargetResult.Success;
     }
 
-    [RelayCommand(CanExecute = nameof(HasUnsavedChanges))]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ResetAsync(CancellationToken ct)
     {
         var resetSelectionRevision = this.selectionRevision;
@@ -156,7 +201,7 @@ public partial class MainWindowViewModel(
         install.InstallSelected += this.OnInstallSelected;
         install.Installed += this.OnInstalled;
         install.UpdateChannelChanged += this.OnUpdateChannelChanged;
-        updates.UpdateChannelChanged += this.OnUpdateChannelChanged;
+        install.PropertyChanged += this.OnInstallPropertyChanged;
         this.selectionEventsSubscribed = true;
     }
 
@@ -177,7 +222,7 @@ public partial class MainWindowViewModel(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            install.Error = ex.Message;
+            install.ShowReadError(ex);
         }
     }
 
@@ -190,38 +235,39 @@ public partial class MainWindowViewModel(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            install.Error = ex.Message;
+            install.ShowReadError(ex);
         }
     }
 
     private async void OnUpdateChannelChanged(object? sender, EventArgs e)
     {
-        var includeBetaReleases = sender == updates
-            ? updates.IncludeBetaReleases
-            : install.IncludeBetaReleases;
         this.toolConfig = this.toolConfig with
         {
-            UpdateChannel = includeBetaReleases ? UpdateChannel.Beta : UpdateChannel.Stable
+            UpdateChannel = install.IncludeBetaReleases ? UpdateChannel.Beta : UpdateChannel.Stable
         };
-        this.LoadToolConfig(this.toolConfig);
-        this.pendingToolConfigSaves++;
-        install.IsSavingToolConfig = true;
 
         await this.toolConfigLock.WaitAsync();
         try
         {
             await toolConfigStore.SaveAsync(this.toolConfig, CancellationToken.None);
-            this.SetToolConfigError(null);
+            install.ConfigError = null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            this.SetToolConfigError("Could not save update settings");
+            install.ConfigError = "This choice could not be saved, it is lost when you close the tool.";
         }
         finally
         {
-            this.pendingToolConfigSaves--;
-            install.IsSavingToolConfig = this.pendingToolConfigSaves > 0;
             this.toolConfigLock.Release();
+        }
+    }
+
+    private void OnInstallPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(InstallViewModel.IsInstalling))
+        {
+            this.ApplyCommand.NotifyCanExecuteChanged();
+            this.ResetCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -230,36 +276,20 @@ public partial class MainWindowViewModel(
         try
         {
             this.toolConfig = await toolConfigStore.LoadAsync(ct);
-            this.LoadToolConfig(this.toolConfig);
-            this.SetToolConfigError(null);
-            this.SetToolConfigLoaded();
+            install.ConfigError = null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             this.toolConfig = ToolConfig.Default;
-            this.LoadToolConfig(this.toolConfig);
-            this.SetToolConfigError("Could not load update settings");
-            this.SetToolConfigLoaded();
+            install.ConfigError = "The saved update settings could not be read, stable releases are used.";
         }
-    }
 
-    private void LoadToolConfig(ToolConfig config)
-    {
-        install.LoadToolConfig(config);
-        updates.LoadToolConfig(config);
-    }
-
-    private void SetToolConfigError(string? error)
-    {
-        install.ConfigError = error;
-        updates.ConfigError = error;
-    }
-
-    private void SetToolConfigLoaded()
-    {
+        install.LoadToolConfig(this.toolConfig);
         install.IsToolConfigLoaded = true;
-        updates.IsToolConfigLoaded = true;
     }
+
+    [RelayCommand]
+    private void ShowInstallation() => this.Selected = install;
 
     private async Task RefreshSectionsAsync(CancellationToken ct)
     {
@@ -268,7 +298,7 @@ public partial class MainWindowViewModel(
         var customPath = this.InstallPath;
         if (customPath is null)
         {
-            this.DisableConfigurationSections("No custom UI is installed");
+            this.DisableConfigurationSections("No game folder chosen");
             return;
         }
 
@@ -280,21 +310,9 @@ public partial class MainWindowViewModel(
             this.WindowTitle = $"{ManagerTitle} · UI {state.InstalledUi.Version}";
         }
 
-        if (state.IdentityError is not null)
+        if (state.IdentityError is not null || state.InstalledUi.Kind != InstalledUiKind.TokaZerk)
         {
-            this.DisableConfigurationSections(state.IdentityError);
-            return;
-        }
-
-        if (state.InstalledUi.Kind == InstalledUiKind.Other)
-        {
-            this.DisableConfigurationSections("Another UI is installed");
-            return;
-        }
-
-        if (state.InstalledUi.Kind == InstalledUiKind.None)
-        {
-            this.DisableConfigurationSections("No custom UI is installed");
+            this.DisableConfigurationSections(install.InstalledText);
             return;
         }
 
