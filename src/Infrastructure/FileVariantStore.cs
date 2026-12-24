@@ -8,30 +8,39 @@ public sealed class FileVariantStore(IFileSystem fileSystem, IBackupStore backup
 {
     public async Task ApplyAsync(string customPath, Variant variant, VariantChoice choice, CancellationToken ct)
     {
-        await backupStore.BackupOnceAsync(customPath, variant.TargetPath, ct).ConfigureAwait(false);
-
-        if (choice.SourcePath is null)
+        if (choice.SourceFolder is null)
         {
-            await backupStore.RestoreAsync(customPath, variant.TargetPath, variant.Preserve, ct).ConfigureAwait(false);
+            await this.RestoreOriginalsAsync(customPath, variant, ct).ConfigureAwait(false);
             return;
         }
 
-        var source = fileSystem.Path.Combine(customPath, choice.SourcePath);
-        var target = fileSystem.Path.Combine(customPath, variant.TargetPath);
-
-        if (fileSystem.Directory.Exists(source))
+        var sourceFolder = fileSystem.Path.Combine(customPath, choice.SourceFolder);
+        if (variant.TargetFiles.Any(file => !fileSystem.File.Exists(fileSystem.Path.Combine(sourceFolder, file))))
         {
-            await Task.Run(() => DirectoryCopy.Copy(fileSystem, source, target, variant.Preserve), ct).ConfigureAwait(false);
+            throw new FileNotFoundException($"The installed UI does not include \"{choice.Label}\" ({choice.SourceFolder}). Update the UI first.");
         }
-        else
+
+        foreach (var file in variant.TargetFiles)
         {
-            await Task.Run(
-                () =>
-                {
-                    fileSystem.Directory.CreateDirectory(fileSystem.Path.GetDirectoryName(target)!);
-                    fileSystem.File.Copy(source, target, overwrite: true);
-                },
-                ct).ConfigureAwait(false);
+            // A backup from before a manual UI update would bring old windows back, so every original replaces it.
+            if (!VariantFiles.IsChoiceInstalled(fileSystem, customPath, variant, file))
+            {
+                await backupStore.BackupAsync(customPath, file, ct).ConfigureAwait(false);
+            }
+
+            fileSystem.File.Copy(fileSystem.Path.Combine(sourceFolder, file), fileSystem.Path.Combine(customPath, file), overwrite: true);
+        }
+    }
+
+    private async Task RestoreOriginalsAsync(string customPath, Variant variant, CancellationToken ct)
+    {
+        foreach (var file in variant.TargetFiles)
+        {
+            if (VariantFiles.IsChoiceInstalled(fileSystem, customPath, variant, file)
+                && !await backupStore.RestoreAsync(customPath, file, ct).ConfigureAwait(false))
+            {
+                throw new FileNotFoundException($"The original {file} is missing. Install the UI again to get it back.");
+            }
         }
     }
 }

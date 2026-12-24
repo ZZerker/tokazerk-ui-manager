@@ -65,6 +65,7 @@ public class JsonSettingsRepositoryTests
 
         Assert.NotNull(settings);
         Assert.Equal(MapPack.Default.Id, settings!.Variants.MapSize);
+        Assert.Equal(VariantChoice.DEFAULT_ID, settings.Variants.FloatingBars);
     }
 
     [Fact]

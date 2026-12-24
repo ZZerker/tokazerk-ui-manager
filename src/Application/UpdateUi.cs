@@ -35,14 +35,8 @@ public sealed class UpdateUi(InstallUi installUi, IFontDefinitionStore fontDefin
 
         foreach (var variant in VariantTable.All)
         {
-            var choiceId = settings.Variants.Get(variant.Kind);
-            if (choiceId == VariantChoice.DEFAULT_ID)
-            {
-                continue;
-            }
-
-            var choice = variant.Choices.FirstOrDefault(c => c.Id == choiceId);
-            if (choice is null)
+            var choice = VariantTable.Resolve(variant, settings.Variants);
+            if (choice == variant.Default)
             {
                 continue;
             }

@@ -73,6 +73,7 @@ public partial class MainWindowViewModel(
         var appliedSelectionRevision = this.selectionRevision;
         var mapPack = maps.SelectedPack;
         var warMaps = maps.SelectedWarMaps;
+        var floatingBarsChoiceId = windows.SelectedFloatingBarsId;
         var targetWindowChoiceId = windows.SelectedTargetWindowId;
         var floatTargetChoiceId = windows.SelectedFloatTargetId;
 
@@ -94,6 +95,11 @@ public partial class MainWindowViewModel(
             maps.IsApplying = false;
         }
 
+        var floatingBarsResult = await applyVariant.ExecuteAsync(
+            this.InstallPath,
+            VariantKind.FloatingBars,
+            floatingBarsChoiceId,
+            ct);
         var targetWindowResult = await applyVariant.ExecuteAsync(
             this.InstallPath,
             VariantKind.TargetWindow,
@@ -111,7 +117,7 @@ public partial class MainWindowViewModel(
         var mapError = string.Join(Environment.NewLine, mapErrors);
         maps.Error = mapError.Length == 0 ? null : mapError;
 
-        var windowErrors = new[] { targetWindowResult, floatTargetResult }
+        var windowErrors = new[] { floatingBarsResult, targetWindowResult, floatTargetResult }
             .Where(result => !result.Success)
             .Select(result => result.Error ?? "Could not apply the window selection");
         var windowError = string.Join(Environment.NewLine, windowErrors);
@@ -121,6 +127,7 @@ public partial class MainWindowViewModel(
             || !fontResult.Success
             || !mapResult.Success
             || !warMapResult.Success
+            || !floatingBarsResult.Success
             || !targetWindowResult.Success
             || !floatTargetResult.Success;
     }

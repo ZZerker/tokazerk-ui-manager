@@ -6,9 +6,17 @@ namespace TokaZerkUIConfig.Domain.Tests;
 public class VariantTableTests
 {
     [Fact]
-    public void All_HasExactlyTwoVariants()
+    public void All_HasEveryKindOnce()
     {
-        Assert.Equal(2, VariantTable.All.Count);
+        Assert.Equal(Enum.GetValues<VariantKind>().Order(), VariantTable.All.Select(v => v.Kind).Order());
+    }
+
+    [Fact]
+    public void All_ReplaceDifferentFiles()
+    {
+        var files = VariantTable.All.SelectMany(v => v.TargetFiles).ToList();
+
+        Assert.Equal(files.Count, files.Distinct().Count());
     }
 
     [Fact]
@@ -16,10 +24,9 @@ public class VariantTableTests
     {
         var variant = VariantTable.Get(VariantKind.TargetWindow);
 
-        Assert.Equal("custom2_window.xml", variant.TargetPath);
-        Assert.Empty(variant.Preserve);
-        Assert.Contains(variant.Choices, c => c is { Id: "default", SourcePath: "Options/TargetWindow/blue(TokaZerk)/custom2_window.xml", Label: "Blue (TokaZerk)" });
-        Assert.Contains(variant.Choices, c => c is { Id: "purple", SourcePath: "Options/TargetWindow/purple/custom2_window.xml" });
+        Assert.Equal(["custom2_window.xml"], variant.TargetFiles);
+        Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: "Options/TargetWindow/blue(TokaZerk)", Label: "Blue (TokaZerk)" });
+        Assert.Contains(variant.Choices, c => c is { Id: "purple", SourceFolder: "Options/TargetWindow/purple" });
     }
 
     [Fact]
@@ -27,8 +34,33 @@ public class VariantTableTests
     {
         var variant = VariantTable.Get(VariantKind.FloatTarget);
 
-        Assert.Equal("float_target_window.xml", variant.TargetPath);
-        Assert.Contains(variant.Choices, c => c is { Id: "default", SourcePath: null });
-        Assert.Contains(variant.Choices, c => c is { Id: "hud", SourcePath: "Options/floatTargetWindow/float_target_window.xml" });
+        Assert.Equal(["float_target_window.xml"], variant.TargetFiles);
+        Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: null });
+        Assert.Contains(variant.Choices, c => c is { Id: "hud", SourceFolder: "Options/floatTargetWindow" });
+    }
+
+    [Fact]
+    public void FloatingBars_AreRoundByDefault()
+    {
+        var variant = VariantTable.Get(VariantKind.FloatingBars);
+
+        Assert.Equal(12, variant.TargetFiles.Count);
+        Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: null, Label: "Round" });
+        Assert.Contains(variant.Choices, c => c is { Id: "square", SourceFolder: "Options/FloatingBars/square" });
+    }
+
+    [Theory]
+    [InlineData("default", "default", "Options/TargetWindow/blue(TokaZerk)")]
+    [InlineData("square", "default", "Options/FloatingBars/square")]
+    [InlineData("default", "purple", "Options/TargetWindow/purple")]
+    [InlineData("square", "purple", "Options/TargetWindow/purple")]
+    public void Resolve_TargetWindow_FollowsTheFloatingBarsUnlessPurple(string floatingBars, string targetWindow, string expectedFolder)
+    {
+        var selection = new VariantSelection(TargetWindow: targetWindow, FloatingBars: floatingBars);
+
+        var choice = VariantTable.Resolve(VariantTable.Get(VariantKind.TargetWindow), selection);
+
+        Assert.Equal(targetWindow, choice.Id);
+        Assert.Equal(expectedFolder, choice.SourceFolder);
     }
 }

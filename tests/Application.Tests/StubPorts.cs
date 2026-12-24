@@ -159,9 +159,9 @@ internal sealed class StubBackupStore : IBackupStore
 {
     public bool Cleared { get; private set; }
 
-    public Task BackupOnceAsync(string customPath, string relativePath, CancellationToken ct) => Task.CompletedTask;
+    public Task BackupAsync(string customPath, string relativePath, CancellationToken ct) => Task.CompletedTask;
 
-    public Task<bool> RestoreAsync(string customPath, string relativePath, IReadOnlyList<string> preserve, CancellationToken ct) => Task.FromResult(false);
+    public Task<bool> RestoreAsync(string customPath, string relativePath, CancellationToken ct) => Task.FromResult(false);
 
     public Task ClearAsync(string customPath, CancellationToken ct)
     {

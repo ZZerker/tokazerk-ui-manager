@@ -61,7 +61,8 @@ public sealed partial class FontsViewModel : SectionViewModel
 
     public VariantSelection Variants => new(
         TargetWindow: this.WindowOptions.SelectedTargetWindowId,
-        FloatTarget: this.WindowOptions.SelectedFloatTargetId);
+        FloatTarget: this.WindowOptions.SelectedFloatTargetId,
+        FloatingBars: this.WindowOptions.SelectedFloatingBarsId);
 
     [ObservableProperty]
     private Bitmap? scene;

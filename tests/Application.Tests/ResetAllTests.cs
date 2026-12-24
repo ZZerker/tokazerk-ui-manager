@@ -28,10 +28,10 @@ public class ResetAllTests
 
         Assert.True(result.Success);
         Assert.Equal(FontSettings.Default, fontStore.LastWritten);
-        Assert.Equal(2, variantStore.Applied.Count);
+        Assert.Equal(VariantTable.All.Count, variantStore.Applied.Count);
         Assert.All(variantStore.Applied, a => Assert.Equal("default", a.Choice.Id));
         Assert.Equal(new InstalledMapPack("512-labels", "v1.0.0"), mapPackStore.Installed);
-        Assert.Equal(new InstalledWarMaps("nolabels", "v1.0.0"), warMapStore.Installed);
+        Assert.Equal(new InstalledWarMaps("labels", "v1.0.0"), warMapStore.Installed);
         Assert.Equal(UiSettings.Default, settingsRepository.Stored);
     }
 }

@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.Xml.Linq;
 using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Model;
@@ -15,6 +16,8 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private static readonly FileSystem PreviewFiles = new();
 
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Dictionary<string, XElement?> overrideCache = new(StringComparer.OrdinalIgnoreCase);
@@ -240,34 +243,31 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 
         foreach (var variant in VariantTable.All)
         {
-            var selectedId = variants.Get(variant.Kind);
-            var choice = variant.Choices.FirstOrDefault(c => c.Id == selectedId)
-                ?? variant.Choices.First(c => c.Id == VariantChoice.DEFAULT_ID);
-
-            var node = this.LoadOverride(ChoiceSourcePath(customPath, variant, choice));
-            if (node is not null)
+            var choice = VariantTable.Resolve(variant, variants);
+            foreach (var file in variant.TargetFiles)
             {
-                result[Path.GetFileName(variant.TargetPath)] = node;
+                var node = this.LoadOverride(ChoiceSourcePath(customPath, variant, choice, file));
+                if (node is not null)
+                {
+                    result[file] = node;
+                }
             }
         }
 
         return result;
     }
 
-    private static string ChoiceSourcePath(string customPath, Variant variant, VariantChoice choice)
+    private static string ChoiceSourcePath(string customPath, Variant variant, VariantChoice choice, string file)
     {
-        if (choice.SourcePath is not null)
+        if (choice.SourceFolder is not null)
         {
-            return Path.Combine(customPath, choice.SourcePath);
+            return Path.Combine(customPath, choice.SourceFolder, file);
         }
 
-        var backup = Path.Combine(customPath, ConfigPaths.BACKUP_DIR, variant.TargetPath);
-        if (File.Exists(backup))
-        {
-            return backup;
-        }
-
-        return Path.Combine(customPath, variant.TargetPath);
+        var backup = Path.Combine(customPath, ConfigPaths.BACKUP_DIR, file);
+        return File.Exists(backup) && VariantFiles.IsChoiceInstalled(PreviewFiles, customPath, variant, file)
+            ? backup
+            : Path.Combine(customPath, file);
     }
 
     private XElement? LoadOverride(string sourcePath)

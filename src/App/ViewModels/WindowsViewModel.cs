@@ -11,11 +11,14 @@ public sealed partial class WindowsViewModel : SectionViewModel
     public WindowsViewModel()
     {
         this.IsEnabled = false;
+        this.FloatingBarsChoices = CreateChoices(VariantKind.FloatingBars, this.OnFloatingBarsSelected);
         this.TargetWindowChoices = CreateChoices(VariantKind.TargetWindow, this.OnTargetWindowSelected);
         this.FloatTargetChoices = CreateChoices(VariantKind.FloatTarget, this.OnFloatTargetSelected);
     }
 
     public override string Title => "Windows";
+
+    public IReadOnlyList<VariantChoiceRowViewModel> FloatingBarsChoices { get; }
 
     public IReadOnlyList<VariantChoiceRowViewModel> TargetWindowChoices { get; }
 
@@ -24,7 +27,15 @@ public sealed partial class WindowsViewModel : SectionViewModel
     public event EventHandler? SelectionChanged;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRoundPurpleTargetHintVisible))]
+    private string selectedFloatingBarsId = VariantChoice.DEFAULT_ID;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRoundPurpleTargetHintVisible))]
     private string selectedTargetWindowId = VariantChoice.DEFAULT_ID;
+
+    public bool IsRoundPurpleTargetHintVisible =>
+        this.SelectedFloatingBarsId == VariantTable.SQUARE_BARS_ID && this.SelectedTargetWindowId == VariantTable.PURPLE_TARGET_ID;
 
     [ObservableProperty]
     private string selectedFloatTargetId = VariantChoice.DEFAULT_ID;
@@ -34,6 +45,7 @@ public sealed partial class WindowsViewModel : SectionViewModel
 
     public void Load(CurrentState state)
     {
+        this.SelectChoice(this.FloatingBarsChoices, state.Settings.Variants.Get(VariantKind.FloatingBars));
         this.SelectChoice(this.TargetWindowChoices, state.Settings.Variants.Get(VariantKind.TargetWindow));
         this.SelectChoice(this.FloatTargetChoices, state.Settings.Variants.Get(VariantKind.FloatTarget));
         this.Error = state.SettingsError;
@@ -50,19 +62,26 @@ public sealed partial class WindowsViewModel : SectionViewModel
     {
         var changed = this.SelectedTargetWindowId != selected.Id;
         this.SelectedTargetWindowId = selected.Id;
-        SetExclusiveSelection(this.TargetWindowChoices, selected);
+        this.CompleteSelection(this.TargetWindowChoices, selected, changed);
+    }
 
-        if (changed && !this.isLoadingSelection)
-        {
-            this.SelectionChanged?.Invoke(this, EventArgs.Empty);
-        }
+    private void OnFloatingBarsSelected(VariantChoiceRowViewModel selected)
+    {
+        var changed = this.SelectedFloatingBarsId != selected.Id;
+        this.SelectedFloatingBarsId = selected.Id;
+        this.CompleteSelection(this.FloatingBarsChoices, selected, changed);
     }
 
     private void OnFloatTargetSelected(VariantChoiceRowViewModel selected)
     {
         var changed = this.SelectedFloatTargetId != selected.Id;
         this.SelectedFloatTargetId = selected.Id;
-        SetExclusiveSelection(this.FloatTargetChoices, selected);
+        this.CompleteSelection(this.FloatTargetChoices, selected, changed);
+    }
+
+    private void CompleteSelection(IReadOnlyList<VariantChoiceRowViewModel> choices, VariantChoiceRowViewModel selected, bool changed)
+    {
+        SetExclusiveSelection(choices, selected);
 
         if (changed && !this.isLoadingSelection)
         {

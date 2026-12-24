@@ -40,11 +40,11 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         ];
         this.WarMapChoices =
         [
-            new MapPackChoiceViewModel(NO_LABELS_KEY, "Without zone names (default)", _ => this.OnWarMapsSelected(false)),
-            new MapPackChoiceViewModel(LABELS_KEY, "With zone names", _ => this.OnWarMapsSelected(true)),
+            new MapPackChoiceViewModel(LABELS_KEY, "With zone names (default)", _ => this.OnWarMapsSelected(true)),
+            new MapPackChoiceViewModel(NO_LABELS_KEY, "Without zone names", _ => this.OnWarMapsSelected(false)),
         ];
         this.SelectPack(MapPack.Default);
-        this.SelectWarMaps(new WarMapSet(false));
+        this.SelectWarMaps(new WarMapSet(UiSettings.Default.Variants.WarMapZoneNames));
     }
 
     public override string Title => "Maps";

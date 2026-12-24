@@ -32,4 +32,19 @@ public class ApplyVariantTests
         Assert.Single(variantStore.Applied);
         Assert.Equal("purple", settingsRepository.Stored?.Variants.TargetWindow);
     }
+
+    [Fact]
+    public async Task SquareBars_AlsoReplaceTheBlueTargetWindow()
+    {
+        var variantStore = new StubVariantStore();
+        var settingsRepository = new StubSettingsRepository();
+        var useCase = new ApplyVariant(variantStore, settingsRepository);
+
+        var result = await useCase.ExecuteAsync("custom", VariantKind.FloatingBars, "square", CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal([VariantKind.FloatingBars, VariantKind.TargetWindow], variantStore.Applied.Select(a => a.Variant.Kind));
+        Assert.All(variantStore.Applied, a => Assert.Equal("Options/FloatingBars/square", a.Choice.SourceFolder));
+        Assert.Equal("square", settingsRepository.Stored?.Variants.FloatingBars);
+    }
 }

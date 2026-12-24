@@ -55,9 +55,29 @@
                    FontWeight="Bold"
                    Margin="0,12,0,8" />
 
-        <TextBlock Text="Target window"
+        <TextBlock Text="Floating bars"
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    Margin="0,0,0,6" />
+        <ItemsControl ItemsSource="{Binding WindowOptions.FloatingBarsChoices}"
+                      AutomationProperties.Name="Floating bars">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:VariantChoiceRowViewModel">
+              <RadioButton Content="{Binding Label}"
+                           GroupName="FloatingBars"
+                           IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                           Margin="0,0,0,4" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="The purple target window is only available with round ends."
+                   IsVisible="{Binding WindowOptions.IsRoundPurpleTargetHintVisible}"
+                   FontSize="11"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondaryBrush}" />
+
+        <TextBlock Text="Target window"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   Margin="0,12,0,6" />
         <ItemsControl ItemsSource="{Binding WindowOptions.TargetWindowChoices}"
                       AutomationProperties.Name="Target window"
                       Margin="0,0,0,12">

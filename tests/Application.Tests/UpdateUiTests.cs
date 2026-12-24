@@ -60,6 +60,19 @@ public class UpdateUiTests
     }
 
     [Fact]
+    public async Task SquareBarsAreReappliedWithTheirTargetWindow()
+    {
+        var settingsRepository = new StubSettingsRepository { Stored = UiSettings.Default with { Variants = new VariantSelection(FloatingBars: "square") } };
+        var variantStore = new StubVariantStore();
+        var useCase = new UpdateUi(BuildInstallUi(settingsRepository), new StubFontDefinitionStore(), variantStore, settingsRepository, new StubBackupStore(), BuildApplyMapPack(settingsRepository, new StubMapPackStore()), BuildApplyWarMaps(settingsRepository, new StubWarMapStore()));
+
+        await useCase.ExecuteAsync("custom", ServerKind.Eden, Release, null, CancellationToken.None);
+
+        Assert.Equal([VariantKind.FloatingBars, VariantKind.TargetWindow], variantStore.Applied.Select(a => a.Variant.Kind));
+        Assert.All(variantStore.Applied, a => Assert.Equal("Options/FloatingBars/square", a.Choice.SourceFolder));
+    }
+
+    [Fact]
     public async Task VariantStoreFailureIsReportedWithoutStoppingFontReapply()
     {
         var savedSettings = UiSettings.Default with
