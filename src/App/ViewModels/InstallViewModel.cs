@@ -46,7 +46,7 @@ public sealed partial class InstallViewModel(
     public Func<string, Task>? CopyText { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNoInstall))]
+    [NotifyPropertyChangedFor(nameof(HasNoInstall), nameof(IsBlackthorn))]
     [NotifyPropertyChangedFor(nameof(DisabledReason))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand), nameof(RestoreCommand))]
     private UiInstall? selectedInstall;
@@ -124,6 +124,8 @@ public sealed partial class InstallViewModel(
     private double toolProgress;
 
     public bool HasNoInstall => this.SelectedInstall is null;
+
+    public bool IsBlackthorn => this.SelectedInstall?.Server == ServerKind.Blackthorn;
 
     public bool IsIdle => !this.IsInstalling;
 

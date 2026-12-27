@@ -83,7 +83,7 @@ public sealed record InstallProblem(InstallProblemCode Code, string What, string
         new(
             InstallProblemCode.MadeForEden,
             "This UI is made for Eden",
-            "You can use it on Blackthorn too, and you get the war map that fits there. But there is no special Blackthorn version: some windows, maps and information may be wrong or missing. If you already use another UI, it is saved as a backup first.");
+            "You can use it on Blackthorn too, and you get the maps and the war map that fit there. But there is no special Blackthorn version: some windows and information may be wrong or missing. If you already use another UI, it is saved as a backup first.");
 
     public static InstallProblem LauncherNotFound() =>
         new(InstallProblemCode.LauncherNotFound, "The Eden launcher was not found", "Install it, or switch off the launcher maps.");
