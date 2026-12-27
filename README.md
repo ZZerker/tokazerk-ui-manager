@@ -113,16 +113,3 @@ The manager finds these files by name. If a name changes, it no longer finds the
 ### Adding a UI option
 
 The options for windows are listed in `src/Domain/Variant.cs`. Each choice names a folder below `Options/` in the UI and the files it replaces. A new option also needs a property in `src/Domain/VariantSelection.cs`, the page and the preview then show it by themselves. If such a folder or file is renamed in the UI, change it here too.
-
-### Publishing a release
-
-Every push to `main` builds the manager and runs the tests on Windows and Linux. A version tag also publishes a release:
-
-```bash
-git tag v1.0.0-beta.4
-git push origin v1.0.0-beta.4
-```
-
-- `v1.2.3` is a stable release, `v1.2.3-beta.4` is a beta.
-- Push only the one tag, never all of them.
-- The manager updates itself, so every published release reaches the users.
