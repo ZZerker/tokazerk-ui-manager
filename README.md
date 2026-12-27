@@ -2,7 +2,7 @@
 
 Installs, updates and configures the [TokaZerk UI](https://github.com/tokajer/TokaZerkUI) for Dark Age of Camelot. One file, nothing to install, for Windows and Linux.
 
-Works with **Eden** and **Blackthorn**. Both get the same UI and the same maps.
+The UI is made for **Eden**. You can also install it on **Blackthorn** and get the maps and the war map that fit there, but some windows and information may be wrong or missing.
 
 > The manager is in beta. Please report problems under [Issues](https://github.com/ZZerker/tokazerk-ui-manager/issues).
 
@@ -30,8 +30,9 @@ chmod +x TokaZerkUIManager-linux-x64
 | Page | Options |
 |---|---|
 | **Installation** | Install or update the UI, restore a previous UI, update the manager, include beta releases |
-| **Maps** | Zone maps in 256, 512 or 1024 px, with or without labels. War maps with or without zone names |
+| **Maps** | Zone maps in 256, 512 or 1024 px, with or without labels. War maps with or without zone names. On Blackthorn you only choose the size |
 | **Fonts & Windows** | Font sizes and other versions of some windows, with a preview (see below) |
+| **Game view** | Try your UI on a game screen: open and move windows, switch tabs, use the chat. It changes nothing in your game |
 
 Choose what you like and click **Apply**. Restart the game if it was open.
 
@@ -105,6 +106,7 @@ dotnet test TokaZerkUIConfig.slnx
 |---|---|---|
 | UI | [tokajer/TokaZerkUI](https://github.com/tokajer/TokaZerkUI) | `TokaZerkUI-nomaps-v<version>.zip` |
 | Zone maps | [ZZerker/daoc-ui-maps](https://github.com/ZZerker/daoc-ui-maps) | `daoc-ui-maps-<size>-<labels or nolabels>.zip` |
+| Zone maps for Blackthorn | same | `blackthorn-ui-maps-<size>-nolabels.zip` |
 | War maps | same | `daoc-ui-maps-warmaps-<labels or nolabels>.zip` |
 | Launcher maps | same | `daoc-ui-maps-launcher-maps.zip` |
 
