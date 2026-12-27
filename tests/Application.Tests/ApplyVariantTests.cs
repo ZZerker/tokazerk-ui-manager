@@ -47,4 +47,17 @@ public class ApplyVariantTests
         Assert.All(variantStore.Applied, a => Assert.Equal("Options/FloatingBars/square", a.Choice.SourceFolder));
         Assert.Equal("square", settingsRepository.Stored?.Variants.FloatingBars);
     }
+
+    [Fact]
+    public async Task OldFrontiersWarMap_AlsoReplacesTheSymbols()
+    {
+        var variantStore = new StubVariantStore();
+        var useCase = new ApplyVariant(variantStore, new StubSettingsRepository());
+
+        var result = await useCase.ExecuteAsync("custom", VariantKind.WarMap, "of", CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal([VariantKind.WarMap, VariantKind.WarMapSymbols], variantStore.Applied.Select(a => a.Variant.Kind));
+        Assert.Equal("Options/RealmWarSymbols/OF_3D", variantStore.Applied[1].Choice.SourceFolder);
+    }
 }

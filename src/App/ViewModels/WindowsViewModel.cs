@@ -6,10 +6,12 @@ namespace TokaZerkUIConfig.App.ViewModels;
 
 public sealed partial class WindowsViewModel : SectionViewModel
 {
+    private ServerKind server = ServerKind.Unknown;
+
     public WindowsViewModel()
     {
         this.IsEnabled = false;
-        this.Options = VariantTable.All.Select(variant => new VariantOptionViewModel(variant)).ToArray();
+        this.Options = VariantTable.Selectable.Select(variant => new VariantOptionViewModel(variant)).ToArray();
         foreach (var option in this.Options)
         {
             option.SelectionChanged += this.OnOptionChanged;
@@ -21,15 +23,16 @@ public sealed partial class WindowsViewModel : SectionViewModel
     public IReadOnlyList<VariantOptionViewModel> Options { get; }
 
     public VariantSelection Selection =>
-        this.Options.Aggregate(new VariantSelection(), (selection, option) => selection.With(option.Kind, option.SelectedId));
+        this.Options.Aggregate(new VariantSelection().For(this.server), (selection, option) => selection.With(option.Kind, option.SelectedId));
 
     public event EventHandler? SelectionChanged;
 
     [ObservableProperty]
     private string? error;
 
-    public void Load(CurrentState state)
+    public void Load(CurrentState state, ServerKind server)
     {
+        this.server = server;
         foreach (var option in this.Options)
         {
             option.Load(state.Settings.Variants.Get(option.Kind));

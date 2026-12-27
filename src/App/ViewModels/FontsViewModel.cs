@@ -28,7 +28,7 @@ public sealed partial class FontsViewModel : SectionViewModel
         this.previewRenderer = previewRenderer;
         this.WindowOptions = windowOptions;
         this.IsEnabled = false;
-        windowOptions.SelectionChanged += (_, _) => this.RequestRender();
+        windowOptions.SelectionChanged += (_, _) => this.RefreshPreview();
 
         if (AssetLoader.Exists(SceneBackgroundUri))
         {
@@ -52,6 +52,8 @@ public sealed partial class FontsViewModel : SectionViewModel
     public WindowsViewModel WindowOptions { get; }
 
     public event EventHandler? SelectionChanged;
+
+    public event EventHandler? PreviewChanged;
 
     public int SceneWidth => SceneLayout.WIDTH;
 
@@ -136,7 +138,7 @@ public sealed partial class FontsViewModel : SectionViewModel
         var loadError = string.Join(Environment.NewLine, loadErrors.Where(error => error is not null));
         this.loadError = loadError.Length == 0 ? null : loadError;
         this.Validate();
-        this.RequestRender();
+        this.RefreshPreview();
     }
 
     [RelayCommand]
@@ -166,8 +168,14 @@ public sealed partial class FontsViewModel : SectionViewModel
         }
 
         this.Validate();
-        this.RequestRender();
+        this.RefreshPreview();
         this.SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RefreshPreview()
+    {
+        this.RequestRender();
+        this.PreviewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void SetApplyError(string? message)

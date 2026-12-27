@@ -17,6 +17,13 @@ public sealed class FileVariantStore(IFileSystem fileSystem, IBackupStore backup
         var sourceFolder = fileSystem.Path.Combine(customPath, choice.SourceFolder);
         if (variant.TargetFiles.Any(file => !fileSystem.File.Exists(fileSystem.Path.Combine(sourceFolder, file))))
         {
+            // An older UI without this folder already has its own default.
+            if (choice == variant.Default)
+            {
+                await this.RestoreOriginalsAsync(customPath, variant, ct).ConfigureAwait(false);
+                return;
+            }
+
             throw new FileNotFoundException($"The installed UI does not include \"{choice.Label}\" ({choice.SourceFolder}). Update the UI first.");
         }
 

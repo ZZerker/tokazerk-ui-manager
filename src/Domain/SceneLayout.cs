@@ -8,6 +8,7 @@ public static class SceneLayout
     public const int HEIGHT = 1080;
 
     private const string NEW_SUMMARY = "new_summary_window";
+    private const int OLD_FRONTIERS_EXTRA_WIDTH = 36;
 
     private static readonly SceneWindow HudSummary = new(NEW_SUMMARY, 900, 80);
 
@@ -34,6 +35,10 @@ public static class SceneLayout
         new SceneWindow("stats_attributes", 1728, 30),
     ];
 
-    public static IEnumerable<SceneWindow> For(VariantSelection variants) =>
-        Windows.Select(window => window.WindowId == NEW_SUMMARY && variants.NewSummary == VariantTable.HUD_SUMMARY_ID ? HudSummary : window);
+    public static IEnumerable<SceneWindow> For(VariantSelection variants) => Windows.Select(window => window.WindowId switch
+    {
+        NEW_SUMMARY when variants.NewSummary == VariantTable.HUD_SUMMARY_ID => HudSummary,
+        "realmwar_key" or "performance" when variants.WarMap == VariantTable.OLD_FRONTIERS_ID => window with { X = window.X + OLD_FRONTIERS_EXTRA_WIDTH },
+        _ => window,
+    });
 }

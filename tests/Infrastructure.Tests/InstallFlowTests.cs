@@ -31,13 +31,17 @@ public sealed class InstallFlowTests : IDisposable
         this.WriteGame("ui/atlantis/uimain.xml", "game default");
 
         var assets = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "assets.xml"), Encoding.Latin1);
+        string[] warMaps = ["realmwar_agramon.xml", "realmwar_alb.xml", "realmwar_hib.xml", "realmwar_mid.xml", "realmwar_key.xml"];
         this.releases.Files["ui"] = Zip(
+            [.. warMaps.Select(file => ($"custom/{file}", "nf")),
+            .. warMaps.Select(file => ($"custom/Options/RealmWar/OF/{file}", "of")),
+            ("custom/Options/RealmWarSymbols/OF_3D/realmwar_key.xml", "of 3d"),
             ("custom/tokazerk.json", MARKER.Replace("%", "2.0.0")),
             ("custom/assets.xml", assets),
             ("custom/custom2_window.xml", "blue"),
             ("custom/Options/TargetWindow/blue(TokaZerk)/custom2_window.xml", "blue"),
             ("custom/Options/TargetWindow/purple/custom2_window.xml", "purple"),
-            ("custom/maps/no_map.dds", "none"));
+            ("custom/maps/no_map.dds", "none")]);
         this.releases.Files["maps"] = Zip(("Maps/z000.dds", "new map"), ("Maps/areas.dat", "areas"), ("Maps/regions.dat", "regions"));
         this.releases.Files["warmaps"] = Zip(("warmap/alb/nf_albmap.tga", "war map"));
     }
@@ -281,16 +285,22 @@ public sealed class InstallFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task BlackthornGetsTheSamePackage()
+    public async Task BlackthornGetsTheOldFrontiersWarMapAndEdenTheOther()
     {
         Assert.True((await this.InstallAsync()).Success, this.log.Text);
-        var eden = this.Snapshot();
+        Assert.Equal("nf", File.ReadAllText(this.Custom("realmwar_alb.xml")));
 
         var result = await this.CreateUseCase().ExecuteAsync(this.install with { Server = ServerKind.Blackthorn }, Release, false, null, CancellationToken.None);
 
         Assert.True(result.Success, this.log.Text);
         Assert.Empty(result.Warnings);
-        Assert.Equal(eden, this.Snapshot());
+        this.AssertInstalled();
+        Assert.Equal("of", File.ReadAllText(this.Custom("realmwar_alb.xml")));
+        Assert.Equal("of 3d", File.ReadAllText(this.Custom("realmwar_key.xml")));
+
+        Assert.True((await this.InstallAsync()).Success, this.log.Text);
+        Assert.Equal("nf", File.ReadAllText(this.Custom("realmwar_alb.xml")));
+        Assert.Equal("nf", File.ReadAllText(this.Custom("realmwar_key.xml")));
     }
 
     private async Task InstallOlderVersionAsync()

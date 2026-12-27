@@ -67,6 +67,21 @@ public class VariantTableTests
         Assert.Equal(expectedFolder, VariantTable.Resolve(VariantTable.Get(kind), selection).SourceFolder);
     }
 
+    [Theory]
+    [InlineData(ServerKind.Eden, "default", null, null)]
+    [InlineData(ServerKind.Eden, "classic", null, "Options/RealmWarSymbols/NF_Classic")]
+    [InlineData(ServerKind.Unknown, "default", null, null)]
+    [InlineData(ServerKind.Blackthorn, "default", "Options/RealmWar/OF", "Options/RealmWarSymbols/OF_3D")]
+    [InlineData(ServerKind.Blackthorn, "classic", "Options/RealmWar/OF", "Options/RealmWar/OF")]
+    public void WarMapAndItsSymbols_FollowTheServer(ServerKind server, string symbols, string? expectedMap, string? expectedSymbols)
+    {
+        var selection = new VariantSelection(WarMapSymbols: symbols).For(server);
+
+        Assert.Equal(expectedMap, VariantTable.Resolve(VariantTable.Get(VariantKind.WarMap), selection).SourceFolder);
+        Assert.Equal(expectedSymbols, VariantTable.Resolve(VariantTable.Get(VariantKind.WarMapSymbols), selection).SourceFolder);
+        Assert.DoesNotContain(VariantTable.Selectable, variant => variant.Kind == VariantKind.WarMap);
+    }
+
     [Fact]
     public void Selection_RemembersEveryKind()
     {

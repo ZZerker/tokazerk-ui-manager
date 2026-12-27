@@ -101,6 +101,25 @@ public class FileVariantStoreTests
         Assert.Equal("round", ReadText(fileSystem, "custom/summary.xml"));
     }
 
+    [Fact]
+    public async Task EveryDefault_UiWithoutOptions_ChangesNothing()
+    {
+        var fileSystem = new MockFileSystem();
+        var files = VariantTable.All.SelectMany(variant => variant.TargetFiles).ToArray();
+        foreach (var file in files)
+        {
+            fileSystem.AddFile($"custom/{file}", new MockFileData($"old {file}"));
+        }
+
+        var store = CreateStore(fileSystem);
+        foreach (var variant in VariantTable.All)
+        {
+            await store.ApplyAsync("custom", variant, variant.Default, CancellationToken.None);
+        }
+
+        Assert.All(files, file => Assert.Equal($"old {file}", ReadText(fileSystem, $"custom/{file}")));
+    }
+
     [RealPackageFact]
     public async Task EveryChoice_IsInTheUi_AndTheOriginalFilesComeBack()
     {

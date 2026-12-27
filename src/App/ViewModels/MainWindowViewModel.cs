@@ -11,6 +11,7 @@ public partial class MainWindowViewModel(
     InstallViewModel install,
     MapsViewModel maps,
     FontsViewModel fonts,
+    GameViewModel gameView,
     WindowsViewModel windows,
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
@@ -70,7 +71,7 @@ public partial class MainWindowViewModel(
 
     public InstallViewModel Install => install;
 
-    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts];
+    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, gameView];
 
     private ServerKind SelectedServer => install.SelectedInstall?.Server ?? ServerKind.Unknown;
 
@@ -284,12 +285,8 @@ public partial class MainWindowViewModel(
     [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ResetAsync(CancellationToken ct)
     {
-        var resetSelectionRevision = this.selectionRevision;
+        this.HasUnsavedChanges = false;
         await this.RefreshSectionsAsync(ct);
-        if (maps.IsEnabled && resetSelectionRevision == this.selectionRevision)
-        {
-            this.HasUnsavedChanges = false;
-        }
     }
 
     private void SubscribeToSelectionChanges()
@@ -415,10 +412,11 @@ public partial class MainWindowViewModel(
             return;
         }
 
-        windows.Load(state);
-        fonts.Load(customPath, state);
+        windows.Load(state, this.SelectedServer);
         windows.IsEnabled = true;
         fonts.IsEnabled = true;
+        gameView.IsEnabled = true;
+        fonts.Load(customPath, state);
         this.LockedText = LOADING_TEXT;
         this.StatusText = customPath;
 
@@ -426,12 +424,19 @@ public partial class MainWindowViewModel(
         await maps.LoadAsync(customPath, this.SelectedServer, state, ct);
         maps.IsEnabled = true;
         this.ApplyCommand.NotifyCanExecuteChanged();
+
+        if (state.Settings.Variants.WarMap != VariantTable.WarMapFor(this.SelectedServer))
+        {
+            this.HasUnsavedChanges = true;
+            this.StatusText = $"The installed war map does not fit {this.SelectedServer}. Click Apply to replace it.";
+        }
     }
 
     private void DisableConfigurationSections(string statusText)
     {
         maps.IsEnabled = false;
         fonts.IsEnabled = false;
+        gameView.IsEnabled = false;
         windows.IsEnabled = false;
         this.HasUnsavedChanges = false;
         this.Selected = install;

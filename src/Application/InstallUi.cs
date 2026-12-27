@@ -31,6 +31,7 @@ public sealed class InstallUi(
             var installed = await installedUiReader.ReadAsync(customPath, ct).ConfigureAwait(false);
             log.Write($"Found {installed.Kind} {installed.Version}");
             var settings = await this.ReadSettingsAsync(customPath, installed, ct).ConfigureAwait(false);
+            settings = settings with { Variants = settings.Variants.For(install.Server) };
 
             progress?.Report(new InstallProgress(InstallStep.DownloadingUi, 0));
             download = archiveStore.CreateDownloadPath(customPath);
@@ -137,19 +138,25 @@ public sealed class InstallUi(
         foreach (var variant in VariantTable.All)
         {
             var choice = VariantTable.Resolve(variant, settings.Variants);
-            if (choice == variant.Default)
+            while (choice != variant.Default)
             {
-                continue;
-            }
+                try
+                {
+                    await variantStore.ApplyAsync(staging, variant, choice, ct).ConfigureAwait(false);
+                    break;
+                }
+                catch (FileNotFoundException)
+                {
+                    warnings.Add($"This release does not include \"{choice.Label}\", the default is used instead.");
+                    if (choice.Id == VariantChoice.DEFAULT_ID)
+                    {
+                        break;
+                    }
 
-            try
-            {
-                await variantStore.ApplyAsync(staging, variant, choice, ct).ConfigureAwait(false);
-            }
-            catch (FileNotFoundException)
-            {
-                settings = settings with { Variants = settings.Variants.With(variant.Kind, VariantChoice.DEFAULT_ID) };
-                warnings.Add($"This release does not include \"{choice.Label}\", the default is used instead.");
+                    // The default can still need files of another option, such as the square bars.
+                    settings = settings with { Variants = settings.Variants.With(variant.Kind, VariantChoice.DEFAULT_ID) };
+                    choice = VariantTable.Resolve(variant, settings.Variants);
+                }
             }
         }
 

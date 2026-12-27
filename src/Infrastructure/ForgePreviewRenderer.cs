@@ -1,6 +1,4 @@
-using System.IO.Abstractions;
 using System.Xml.Linq;
-using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Model;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
@@ -11,20 +9,15 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 {
-    private static readonly IReadOnlyList<string> SkippedFolders =
-        ["maps", "Options", "warmap", "tokazerk_config"];
-
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
-    private static readonly FileSystem PreviewFiles = new();
 
     private readonly SemaphoreSlim gate = new(1, 1);
 
     private string? cachedPath;
     private Package? package;
     private RenderContext? context;
-    private Dictionary<string, string> shownSources = [];
+    private VariantSelection? shownVariants;
 
     public async Task<PreviewImage> RenderAsync(
         string customPath,
@@ -135,7 +128,7 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         this.context = null;
         this.package = null;
         this.cachedPath = null;
-        this.shownSources = [];
+        this.shownVariants = null;
     }
 
     private RenderContext PrepareContext(string customPath, FontSettings fonts, VariantSelection variants)
@@ -143,94 +136,21 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         if (this.package is null || !string.Equals(this.cachedPath, customPath, PathComparison))
         {
             this.Clear();
-            this.package = PackageLoader.LoadFromDirectory(customPath, SkippedFolders);
+            this.package = PreviewPackage.Load(customPath);
             this.cachedPath = customPath;
         }
 
-        this.ShowVariants(this.package, customPath, variants);
-        ApplyFontSettings(this.package, fonts);
-        return this.context ??= new RenderContext(this.package, new RenderOptions { MarkMissing = false, ShowEditorHints = false });
-    }
-
-    private void ShowVariants(Package package, string customPath, VariantSelection variants)
-    {
-        var sources = FindSources(customPath, variants);
-        if (this.context is not null && sources.All(source => this.shownSources.GetValueOrDefault(source.Key) == source.Value))
+        if (this.context is null || this.shownVariants != variants)
         {
-            return;
+            this.context?.Dispose();
+            this.context = null;
+            PreviewPackage.ApplyVariants(this.package, customPath, variants);
+            this.context = PreviewPackage.CreateContext(this.package);
+            this.shownVariants = variants;
         }
 
-        this.context?.Dispose();
-        this.context = null;
-
-        foreach (var (file, source) in sources)
-        {
-            var key = FileResolver.NormPath(file);
-            var bytes = File.ReadAllBytes(source);
-            package.Files[key] = bytes;
-            if (key.EndsWith(".xml", StringComparison.Ordinal))
-            {
-                package.Docs[key] = XDocument.Parse(PackageLoader.XmlEncodingOf(bytes).GetString(bytes), LoadOptions.PreserveWhitespace);
-            }
-        }
-
-        PackageLoader.Reindex(package);
-        AddTexturesOutsideThePackage(package, customPath);
-        this.shownSources = sources;
-    }
-
-    private static Dictionary<string, string> FindSources(string customPath, VariantSelection variants)
-    {
-        var sources = new Dictionary<string, string>();
-        foreach (var variant in VariantTable.All)
-        {
-            var choice = VariantTable.Resolve(variant, variants);
-            foreach (var file in variant.TargetFiles)
-            {
-                var source = ChoiceSourcePath(customPath, variant, choice, file);
-                source = File.Exists(source) ? source : Path.Combine(customPath, file);
-                if (File.Exists(source))
-                {
-                    sources[file] = source;
-                }
-            }
-        }
-
-        return sources;
-    }
-
-    private static string ChoiceSourcePath(string customPath, Variant variant, VariantChoice choice, string file)
-    {
-        if (choice.SourceFolder is not null)
-        {
-            return Path.Combine(customPath, choice.SourceFolder, file);
-        }
-
-        var backup = Path.Combine(customPath, ConfigPaths.BACKUP_DIR, file);
-        return File.Exists(backup) && VariantFiles.IsChoiceInstalled(PreviewFiles, customPath, variant, file)
-            ? backup
-            : Path.Combine(customPath, file);
-    }
-
-    private static void AddTexturesOutsideThePackage(Package package, string customPath)
-    {
-        if (Path.GetDirectoryName(customPath) is not { } uiPath)
-        {
-            return;
-        }
-
-        foreach (var texture in package.Textures.Values)
-        {
-            var key = FileResolver.NormPath(texture);
-            var relativePath = texture.Replace('\\', '/').TrimStart('/');
-            var path = key.StartsWith("custom/", StringComparison.Ordinal)
-                ? Path.Combine(customPath, relativePath["custom/".Length..])
-                : Path.Combine(uiPath, relativePath);
-            if (!package.GameFiles.ContainsKey(key) && FileResolver.Find(package.Files, texture) is null && File.Exists(path))
-            {
-                package.GameFiles[key] = path;
-            }
-        }
+        PreviewPackage.ApplyFontSettings(this.package, fonts);
+        return this.context;
     }
 
     private static WindowDef? FindWindow(RenderContext context, string windowId) =>
@@ -286,19 +206,5 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
     private static bool IsFlagSet(XElement? alignment, string flag)
     {
         return string.Equals(alignment?.Element(flag)?.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static void ApplyFontSettings(Package package, FontSettings settings)
-    {
-        foreach (var tier in Enum.GetValues<FontTier>())
-        {
-            foreach (var name in FontTierInfo.DefinitionNames(tier))
-            {
-                if (package.Fonts.TryGetValue(name, out var font))
-                {
-                    font.Height = settings.Get(tier);
-                }
-            }
-        }
     }
 }

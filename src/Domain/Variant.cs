@@ -8,21 +8,27 @@ public enum VariantKind
     NewSummary,
     PerformanceMeter,
     MapPointer,
+    WarMap,
     WarMapSymbols,
 }
 
-public sealed record VariantChoice(string Id, string Label, string? SourceFolder, string? SquareBarsFolder = null)
+public sealed record VariantChoice(string Id, string Label, string? SourceFolder, string? SquareBarsFolder = null, string? OldFrontiersFolder = null)
 {
     public const string DEFAULT_ID = "default";
 
-    public IEnumerable<string> SourceFolders => new[] { this.SourceFolder, this.SquareBarsFolder }.OfType<string>();
+    public IEnumerable<string> SourceFolders => new[] { this.SourceFolder, this.SquareBarsFolder, this.OldFrontiersFolder }.OfType<string>();
 }
 
 public sealed record Variant(VariantKind Kind, string Label, IReadOnlyList<string> TargetFiles, IReadOnlyList<VariantChoice> Choices)
 {
     public VariantChoice Default => this.Choices.First(c => c.Id == VariantChoice.DEFAULT_ID);
 
-    public bool FollowsFloatingBars => this.Choices.Any(c => c.SquareBarsFolder is not null);
+    public bool Follows(VariantKind kind) => kind switch
+    {
+        VariantKind.FloatingBars => this.Choices.Any(c => c.SquareBarsFolder is not null),
+        VariantKind.WarMap => this.Choices.Any(c => c.OldFrontiersFolder is not null),
+        _ => false,
+    };
 }
 
 public static class VariantTable
@@ -35,8 +41,16 @@ public static class VariantTable
     public const string RED_POINTER_ID = "red";
     public const string CLASSIC_POINTER_ID = "red_classic";
     public const string CLASSIC_SYMBOLS_ID = "classic";
+    public const string OLD_FRONTIERS_ID = "of";
 
     private const string SQUARE_BARS_FOLDER = "Options/FloatingBars/square";
+    private const string OLD_FRONTIERS_FOLDER = "Options/RealmWar/OF";
+
+    public static IReadOnlyList<Variant> Selectable => All.Where(v => v.Kind != VariantKind.WarMap).ToArray();
+
+    // The Blackthorn client puts its own keeps on the war map and rearranges every map that is not Old Frontiers.
+    public static string WarMapFor(ServerKind server) =>
+        server == ServerKind.Blackthorn ? OLD_FRONTIERS_ID : VariantChoice.DEFAULT_ID;
 
     public static IReadOnlyList<Variant> All { get; } =
     [
@@ -101,12 +115,25 @@ public static class VariantTable
                 new VariantChoice(CLASSIC_POINTER_ID, "Classic red drop", "Options/MapPointer/red_classic"),
             ]),
         new Variant(
+            VariantKind.WarMap,
+            "War map",
+            [
+                "realmwar_agramon.xml",
+                "realmwar_alb.xml",
+                "realmwar_hib.xml",
+                "realmwar_mid.xml",
+            ],
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "New Frontiers", null),
+                new VariantChoice(OLD_FRONTIERS_ID, "Old Frontiers", OLD_FRONTIERS_FOLDER),
+            ]),
+        new Variant(
             VariantKind.WarMapSymbols,
             "War map symbols",
             ["realmwar_key.xml"],
             [
-                new VariantChoice(VariantChoice.DEFAULT_ID, "3D", null),
-                new VariantChoice(CLASSIC_SYMBOLS_ID, "Classic", "Options/RealmWarSymbols/NF_Classic"),
+                new VariantChoice(VariantChoice.DEFAULT_ID, "3D", null, OldFrontiersFolder: "Options/RealmWarSymbols/OF_3D"),
+                new VariantChoice(CLASSIC_SYMBOLS_ID, "Classic", "Options/RealmWarSymbols/NF_Classic", OldFrontiersFolder: OLD_FRONTIERS_FOLDER),
             ]),
     ];
 
@@ -117,8 +144,10 @@ public static class VariantTable
         var choiceId = selection.Get(variant.Kind);
         var choice = variant.Choices.FirstOrDefault(c => c.Id == choiceId) ?? variant.Default;
 
-        return selection.FloatingBars == SQUARE_BARS_ID && choice.SquareBarsFolder is not null
-            ? choice with { SourceFolder = choice.SquareBarsFolder }
-            : choice;
+        var squareFolder = selection.FloatingBars == SQUARE_BARS_ID ? choice.SquareBarsFolder : null;
+        var oldFrontiersFolder = selection.WarMap == OLD_FRONTIERS_ID ? choice.OldFrontiersFolder : null;
+        var linkedFolder = squareFolder ?? oldFrontiersFolder;
+
+        return linkedFolder is null ? choice : choice with { SourceFolder = linkedFolder };
     }
 }
