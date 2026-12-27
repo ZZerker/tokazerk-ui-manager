@@ -11,6 +11,11 @@ public sealed class ApplyWarMaps(
 {
     public async Task<ApplyResult> ExecuteAsync(string customPath, ServerKind server, WarMapSet warMaps, IProgress<double>? progress, CancellationToken ct)
     {
+        if (!WarMapSet.IsDownloadedFor(server))
+        {
+            return ApplyResult.Ok();
+        }
+
         try
         {
             var installed = await warMapStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
@@ -42,7 +47,7 @@ public sealed class ApplyWarMaps(
     public async Task<ReleaseInfo?> FindUpdateAsync(string customPath, ServerKind server, CancellationToken ct)
     {
         var installed = await warMapStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
-        if (installed is null)
+        if (installed is null || !WarMapSet.IsDownloadedFor(server))
         {
             return null;
         }

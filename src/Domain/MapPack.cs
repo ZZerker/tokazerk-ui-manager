@@ -8,6 +8,10 @@ public readonly record struct MapPack(int Size, bool Labels)
 
     public string Id => this.Labels ? $"{this.Size}-labels" : $"{this.Size}-nolabels";
 
+    public static bool HasLabels(ServerKind server) => server != ServerKind.Blackthorn;
+
+    public MapPack For(ServerKind server) => this with { Labels = this.Labels && HasLabels(server) };
+
     public string AssetName(ServerKind server) => ReleaseRepositories.MapAssetPrefix(server) + "-" + this.Id + ".zip";
 
     public static bool TryParse(string? id, out MapPack pack)

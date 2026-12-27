@@ -19,7 +19,6 @@ public class ApplyWarMapsTests
     [Theory]
     [InlineData(true, ServerKind.Eden, "daoc-ui-maps-warmaps-labels.zip")]
     [InlineData(false, ServerKind.Eden, "daoc-ui-maps-warmaps-nolabels.zip")]
-    [InlineData(false, ServerKind.Blackthorn, "daoc-ui-maps-warmaps-nolabels.zip")]
     public async Task InstallsTheChosenSetAndSavesTheChoice(bool zoneNames, ServerKind server, string assetName)
     {
         this.Publish();
@@ -34,6 +33,18 @@ public class ApplyWarMapsTests
         Assert.Equal(new InstalledWarMaps(warMaps.Id, "v1.5.0"), this.warMapStore.Installed);
         Assert.Equal(zoneNames, this.settingsRepository.Stored?.Variants.WarMapZoneNames);
         Assert.Equal(["DiscardDownload"], this.archiveStore.Calls);
+    }
+
+    [Fact]
+    public async Task BlackthornKeepsTheWarMapOfTheUi()
+    {
+        this.Publish();
+        this.warMapStore.Installed = new InstalledWarMaps("labels", "v1.4.0");
+
+        Assert.True((await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Blackthorn, new WarMapSet(false), null, CancellationToken.None)).Success);
+
+        Assert.Null(await this.CreateUseCase().FindUpdateAsync("custom", ServerKind.Blackthorn, CancellationToken.None));
+        Assert.Equal(0, this.warMapStore.ApplyCalls);
     }
 
     [Fact]

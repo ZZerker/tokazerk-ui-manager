@@ -45,12 +45,13 @@ public class ReleaseRepositoriesTests
     }
 
     [Fact]
-    public void BlackthornUsesTheEdenMaps()
+    public void BlackthornUsesItsOwnMapsWithoutLabels()
     {
-        var pack = new MapPack(512, false);
-        Assert.True(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-512-nolabels.zip", pack, ServerKind.Blackthorn));
-        Assert.False(ReleaseRepositories.IsMapPackAsset("blackthorn-ui-maps-512-nolabels.zip", pack, ServerKind.Blackthorn));
-        Assert.True(ReleaseRepositories.IsMapPreviewsAsset("daoc-ui-maps-previews.zip", ServerKind.Blackthorn));
+        var pack = new MapPack(512, true).For(ServerKind.Blackthorn);
+        Assert.True(ReleaseRepositories.IsMapPackAsset("blackthorn-ui-maps-512-nolabels.zip", pack, ServerKind.Blackthorn));
+        Assert.False(ReleaseRepositories.IsMapPackAsset("daoc-ui-maps-512-nolabels.zip", pack, ServerKind.Blackthorn));
+        Assert.False(ReleaseRepositories.IsMapPreviewsAsset("daoc-ui-maps-previews.zip", ServerKind.Blackthorn));
+        Assert.Equal(MapPack.Default, MapPack.Default.For(ServerKind.Eden));
     }
 
     [Fact]

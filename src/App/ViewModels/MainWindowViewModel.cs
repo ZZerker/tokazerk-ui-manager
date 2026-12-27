@@ -75,6 +75,8 @@ public partial class MainWindowViewModel(
 
     private ServerKind SelectedServer => install.SelectedInstall?.Server ?? ServerKind.Unknown;
 
+    private bool IsEdenLauncherOffered => OperatingSystem.IsWindows() && this.SelectedServer != ServerKind.Blackthorn;
+
     public async Task InitializeAsync(CancellationToken ct)
     {
         this.SubscribeToSelectionChanges();
@@ -100,7 +102,7 @@ public partial class MainWindowViewModel(
         }
 
         var updates = await install.FindUpdatesAsync(ct) ?? AvailableUpdates.None;
-        if (this.toolConfig.UseMapsInLauncher)
+        if (this.toolConfig.UseMapsInLauncher && this.IsEdenLauncherOffered)
         {
             updates = updates with { LauncherMaps = await applyLauncherMaps.FindUpdateAsync(ct) };
         }
@@ -420,7 +422,8 @@ public partial class MainWindowViewModel(
         this.LockedText = LOADING_TEXT;
         this.StatusText = customPath;
 
-        maps.LoadLauncher(await applyLauncherMaps.FindLauncherAsync(ct), this.toolConfig.UseMapsInLauncher);
+        var launcher = this.IsEdenLauncherOffered ? await applyLauncherMaps.FindLauncherAsync(ct) : null;
+        maps.LoadLauncher(launcher, this.toolConfig.UseMapsInLauncher, this.IsEdenLauncherOffered);
         await maps.LoadAsync(customPath, this.SelectedServer, state, ct);
         maps.IsEnabled = true;
         this.ApplyCommand.NotifyCanExecuteChanged();

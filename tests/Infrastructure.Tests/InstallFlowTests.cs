@@ -43,6 +43,7 @@ public sealed class InstallFlowTests : IDisposable
             ("custom/Options/TargetWindow/purple/custom2_window.xml", "purple"),
             ("custom/maps/no_map.dds", "none")]);
         this.releases.Files["maps"] = Zip(("Maps/z000.dds", "new map"), ("Maps/areas.dat", "areas"), ("Maps/regions.dat", "regions"));
+        this.releases.Files["blackthorn maps"] = Zip(("Maps/z000.dds", "blackthorn map"), ("Maps/areas.dat", "areas"), ("Maps/regions.dat", "regions"));
         this.releases.Files["warmaps"] = Zip(("warmap/alb/nf_albmap.tga", "war map"));
     }
 
@@ -294,7 +295,8 @@ public sealed class InstallFlowTests : IDisposable
 
         Assert.True(result.Success, this.log.Text);
         Assert.Empty(result.Warnings);
-        this.AssertInstalled();
+        Assert.Equal("blackthorn map", File.ReadAllText(this.Custom("maps/z000.dds")));
+        Assert.False(File.Exists(this.Custom("warmap/alb/nf_albmap.tga")));
         Assert.Equal("of", File.ReadAllText(this.Custom("realmwar_alb.xml")));
         Assert.Equal("of 3d", File.ReadAllText(this.Custom("realmwar_key.xml")));
 
@@ -431,11 +433,19 @@ public sealed class InstallFlowTests : IDisposable
 
         public Task<ReleaseInfo?> GetNewestWithAssetAsync(string owner, string repo, Func<string, bool> assetFilter, CancellationToken ct)
         {
-            string[] names = ["daoc-ui-maps-256-labels.zip", "daoc-ui-maps-512-labels.zip", "daoc-ui-maps-warmaps-labels.zip"];
+            string[] names =
+            [
+                "daoc-ui-maps-256-labels.zip",
+                "daoc-ui-maps-512-labels.zip",
+                "daoc-ui-maps-512-nolabels.zip",
+                "daoc-ui-maps-warmaps-labels.zip",
+                "blackthorn-ui-maps-512-nolabels.zip",
+            ];
             var name = names.Single(assetFilter);
             this.Requested.Add(name);
-            var url = name.Contains("warmaps", StringComparison.Ordinal) ? "warmaps" : "maps";
-            return Task.FromResult<ReleaseInfo?>(new ReleaseInfo(new SemVer(1, 5, 0), "v1.5.0", name, url, ""));
+            var isBlackthorn = name.StartsWith("blackthorn", StringComparison.Ordinal);
+            var url = name.Contains("warmaps", StringComparison.Ordinal) ? "warmaps" : isBlackthorn ? "blackthorn maps" : "maps";
+            return Task.FromResult<ReleaseInfo?>(new ReleaseInfo(new SemVer(1, 5, 0), isBlackthorn ? "v1.5.0-blackthorn" : "v1.5.0", name, url, ""));
         }
 
         public async Task DownloadAsync(string url, string destinationFile, IProgress<double>? progress, CancellationToken ct)

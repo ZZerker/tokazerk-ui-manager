@@ -59,6 +59,25 @@ public class ApplyMapPackTests
         Assert.Empty(this.releaseSource.IncludePreReleaseRequests);
     }
 
+    [Theory]
+    [InlineData("512-labels")]
+    [InlineData("512-nolabels")]
+    public async Task EdenMapsOnBlackthornAreReplacedOnce(string installedPack)
+    {
+        this.releaseSource.ReleaseByRepo[ReleaseRepositories.MAPS_REPO] =
+            new ReleaseInfo(new SemVer(1, 4, 0), "v1.4.0-blackthorn", "pack.zip", "https://example.test/pack.zip", string.Empty);
+        this.mapPackStore.Installed = new InstalledMapPack(installedPack, "v1.5.0");
+        Assert.NotNull(await this.CreateUseCase().FindUpdateAsync("custom", ServerKind.Blackthorn, CancellationToken.None));
+
+        Assert.True((await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Blackthorn, MapPack.Default, null, CancellationToken.None)).Success);
+        Assert.True((await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Blackthorn, MapPack.Default, null, CancellationToken.None)).Success);
+
+        Assert.Single(this.mapPackStore.Applied);
+        Assert.All(this.releaseSource.Filters, filter => Assert.True(filter("blackthorn-ui-maps-512-nolabels.zip")));
+        Assert.Equal(new InstalledMapPack("512-nolabels", "v1.4.0-blackthorn"), this.mapPackStore.Installed);
+        Assert.Null(await this.CreateUseCase().FindUpdateAsync("custom", ServerKind.Blackthorn, CancellationToken.None));
+    }
+
     [Fact]
     public async Task MissingReleaseFailsWithoutTouchingMaps()
     {

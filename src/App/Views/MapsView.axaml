@@ -27,7 +27,7 @@
           </ItemsControl>
         </StackPanel>
 
-        <StackPanel>
+        <StackPanel IsVisible="{Binding IsLabelChoiceOffered}">
           <TextBlock Text="Labels"
                      Foreground="{DynamicResource TextSecondaryBrush}"
                      Margin="0,0,0,8" />
@@ -43,7 +43,7 @@
           </ItemsControl>
         </StackPanel>
 
-        <StackPanel>
+        <StackPanel IsVisible="{Binding IsWarMapChoiceOffered}">
           <TextBlock Text="War maps"
                      Foreground="{DynamicResource TextSecondaryBrush}"
                      Margin="0,0,0,8" />
@@ -65,7 +65,7 @@
                  FontSize="12"
                  Margin="0,12,0,0" />
 
-      <StackPanel IsVisible="{x:Static vm:MapsViewModel.IsLauncherSupported}" Margin="0,16,0,0" Spacing="4">
+      <StackPanel IsVisible="{Binding IsLauncherOffered}" Margin="0,16,0,0" Spacing="4">
         <CheckBox Content="Also use our maps in the Eden launcher, 136 MB"
                   IsChecked="{Binding UseMapsInLauncher}"
                   IsEnabled="{Binding IsLauncherFound}" />

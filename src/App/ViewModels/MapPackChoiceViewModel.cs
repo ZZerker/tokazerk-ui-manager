@@ -9,7 +9,8 @@ public sealed partial class MapPackChoiceViewModel(
 {
     public string Key { get; } = key;
 
-    public string Label { get; } = label;
+    [ObservableProperty]
+    private string label = label;
 
     [ObservableProperty]
     private bool isSelected;

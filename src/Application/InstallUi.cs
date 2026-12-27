@@ -181,7 +181,7 @@ public sealed class InstallUi(
         IProgress<double>? progress,
         CancellationToken ct)
     {
-        var pack = MapPack.FromSetting(settings.Variants.MapSize);
+        var pack = MapPack.FromSetting(settings.Variants.MapSize).For(install.Server);
         if (withoutNewMaps)
         {
             await archiveStore.CopyMapsAsync(install.CustomPath, staging, ct).ConfigureAwait(false);

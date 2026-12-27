@@ -9,13 +9,13 @@ public static class ReleaseRepositories
     public const string MAPS_OWNER = "ZZerker";
     public const string MAPS_REPO = "daoc-ui-maps";
     public const string EDEN_MAPS_PREFIX = "daoc-ui-maps";
+    public const string BLACKTHORN_MAPS_PREFIX = "blackthorn-ui-maps";
     public const string LAUNCHER_MAPS_ASSET = "daoc-ui-maps-launcher-maps.zip";
 
     public static bool IsUiAsset(string name) =>
         name.StartsWith("TokaZerkUI-nomaps-v", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
-    // Blackthorn gets the Eden maps too: its own packs have no labels and no war maps.
-    public static string MapAssetPrefix(ServerKind server) => EDEN_MAPS_PREFIX;
+    public static string MapAssetPrefix(ServerKind server) => server == ServerKind.Blackthorn ? BLACKTHORN_MAPS_PREFIX : EDEN_MAPS_PREFIX;
 
     public static bool IsMapPackAsset(string name, MapPack pack, ServerKind server) =>
         name.Equals(pack.AssetName(server), StringComparison.OrdinalIgnoreCase);
