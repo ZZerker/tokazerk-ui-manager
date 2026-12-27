@@ -77,6 +77,66 @@ public class FileVariantStoreTests
         Assert.All(FloatingBars.TargetFiles, file => Assert.Equal($"old {file}", ReadText(fileSystem, $"custom/{file}")));
     }
 
+    [Fact]
+    public async Task SummaryWindow_SquareThenCompactThenDefault_RestoresTheOriginal()
+    {
+        var fileSystem = new MockFileSystem();
+        fileSystem.AddFile("custom/summary.xml", new MockFileData("original"));
+        fileSystem.AddFile("custom/Options/FloatingBars/square/summary.xml", new MockFileData("square"));
+        fileSystem.AddFile("custom/Options/Summary/Compact/summary.xml", new MockFileData("compact"));
+        fileSystem.AddFile("custom/Options/Summary/Compact/square/summary.xml", new MockFileData("square compact"));
+        var store = CreateStore(fileSystem);
+        var summary = VariantTable.Get(VariantKind.SummaryWindow);
+
+        foreach (var (bars, choice, expected) in new[]
+        {
+            ("square", "default", "square"),
+            ("square", "compact", "square compact"),
+            ("default", "compact", "compact"),
+            ("default", "default", "original"),
+        })
+        {
+            var selection = new VariantSelection(FloatingBars: bars, SummaryWindow: choice);
+            await store.ApplyAsync("custom", summary, VariantTable.Resolve(summary, selection), CancellationToken.None);
+            Assert.Equal(expected, ReadText(fileSystem, "custom/summary.xml"));
+        }
+    }
+
+    [Fact]
+    public async Task MapPointer_ReplacesTheTextureInItsSubfolder()
+    {
+        const string POINTER = "assets/tokazerk/tokazerk_map_pointer.tga";
+        var fileSystem = new MockFileSystem();
+        fileSystem.AddFile($"custom/{POINTER}", new MockFileData("pink"));
+        fileSystem.AddFile($"custom/Options/MapPointer/pink/{POINTER}", new MockFileData("pink"));
+        fileSystem.AddFile($"custom/Options/MapPointer/red/{POINTER}", new MockFileData("red"));
+        var store = CreateStore(fileSystem);
+        var pointer = VariantTable.Get(VariantKind.MapPointer);
+
+        await store.ApplyAsync("custom", pointer, pointer.Choices.Single(c => c.Id == "red"), CancellationToken.None);
+        Assert.Equal("red", ReadText(fileSystem, $"custom/{POINTER}"));
+
+        await store.ApplyAsync("custom", pointer, pointer.Default, CancellationToken.None);
+        Assert.Equal("pink", ReadText(fileSystem, $"custom/{POINTER}"));
+    }
+
+    [Fact]
+    public async Task EveryDefault_UiWithoutOptions_ChangesNothing()
+    {
+        var fileSystem = new MockFileSystem();
+        foreach (var file in VariantTable.All.SelectMany(v => v.TargetFiles))
+        {
+            fileSystem.AddFile($"custom/{file}", new MockFileData($"old {file}"));
+        }
+
+        var store = CreateStore(fileSystem);
+        foreach (var variant in VariantTable.All)
+        {
+            await store.ApplyAsync("custom", variant, variant.Default, CancellationToken.None);
+            Assert.All(variant.TargetFiles, file => Assert.Equal($"old {file}", ReadText(fileSystem, $"custom/{file}")));
+        }
+    }
+
     private static FileVariantStore CreateStore(MockFileSystem fileSystem) => new(fileSystem, new FolderBackupStore(fileSystem));
 
     private static MockFileSystem CreateUiWithBars(string content)

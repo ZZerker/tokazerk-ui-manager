@@ -23,5 +23,29 @@ public static class PreviewWindows
         new PreviewWindow("Attributes", "stats_attributes"),
         new PreviewWindow("Character tabs", "stats_index"),
         new PreviewWindow("Quest journal", "new_quest_journal"),
+        new PreviewWindow("War map", "realmwar_alb"),
+        new PreviewWindow("Map", "map_window"),
+        new PreviewWindow("Performance meter", "performance"),
     ];
+
+    // The windows an option changes, the most telling one first.
+    public static IReadOnlyList<PreviewWindow> For(VariantKind kind)
+    {
+        string[] ids = kind switch
+        {
+            VariantKind.FloatingBars =>
+            [
+                "new_group_window", "custom7_window", "float_champ_exp_window", "float_level_exp_window",
+                "float_realm_exp_window", "custom2_window", "summary", "new_summary_window",
+            ],
+            VariantKind.TargetWindow => ["custom2_window"],
+            VariantKind.SummaryWindow => ["summary"],
+            VariantKind.NewSummaryWindow => ["new_summary_window"],
+            VariantKind.Performance => ["performance"],
+            VariantKind.RealmWar or VariantKind.RealmWarSymbols => ["realmwar_alb"],
+            VariantKind.MapPointer => ["map_window"],
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+        return ids.Select(id => All.Single(window => window.WindowId == id)).ToArray();
+    }
 }

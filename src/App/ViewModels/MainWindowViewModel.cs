@@ -11,6 +11,7 @@ public partial class MainWindowViewModel(
     InstallViewModel install,
     MapsViewModel maps,
     FontsViewModel fonts,
+    GameViewModel gameView,
     WindowsViewModel windows,
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
@@ -48,7 +49,7 @@ public partial class MainWindowViewModel(
 
     public InstallViewModel Install => install;
 
-    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts];
+    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, gameView];
 
     private ServerKind SelectedServer => install.SelectedInstall?.Server ?? ServerKind.Unknown;
 
@@ -118,9 +119,7 @@ public partial class MainWindowViewModel(
         var appliedSelectionRevision = this.selectionRevision;
         var mapPack = maps.SelectedPack;
         var warMaps = maps.SelectedWarMaps;
-        var floatingBarsChoiceId = windows.SelectedFloatingBarsId;
-        var targetWindowChoiceId = windows.SelectedTargetWindowId;
-        var floatTargetChoiceId = windows.SelectedFloatTargetId;
+        var windowSelection = windows.Selection;
 
         var fontResult = await applyFontSettings.ExecuteAsync(customPath,fonts.Current, ct);
         fonts.SetApplyError(fontResult.Success ? null : fontResult.Error ?? "Could not apply the font sizes");
@@ -140,21 +139,13 @@ public partial class MainWindowViewModel(
             maps.IsApplying = false;
         }
 
-        var floatingBarsResult = await applyVariant.ExecuteAsync(
-            customPath,
-            VariantKind.FloatingBars,
-            floatingBarsChoiceId,
-            ct);
-        var targetWindowResult = await applyVariant.ExecuteAsync(
-            customPath,
-            VariantKind.TargetWindow,
-            targetWindowChoiceId,
-            ct);
-        var floatTargetResult = await applyVariant.ExecuteAsync(
-            customPath,
-            VariantKind.FloatTarget,
-            floatTargetChoiceId,
-            ct);
+        var windowResults = new List<ApplyResult>();
+        foreach (var variant in VariantTable.All)
+        {
+            windowResults.Add(await applyVariant.ExecuteAsync(customPath, variant.Kind, windowSelection.Get(variant.Kind), ct));
+        }
+
+        await fonts.ReloadPreviewAsync();
 
         var mapErrors = new[] { mapResult, warMapResult }
             .Where(result => !result.Success)
@@ -162,9 +153,10 @@ public partial class MainWindowViewModel(
         var mapError = string.Join(Environment.NewLine, mapErrors);
         maps.Error = mapError.Length == 0 ? null : mapError;
 
-        var windowErrors = new[] { floatingBarsResult, targetWindowResult, floatTargetResult }
+        var windowErrors = windowResults
             .Where(result => !result.Success)
-            .Select(result => result.Error ?? "Could not apply the window selection");
+            .Select(result => result.Error ?? "Could not apply the window selection")
+            .Distinct();
         var windowError = string.Join(Environment.NewLine, windowErrors);
         windows.Error = windowError.Length == 0 ? null : windowError;
 
@@ -172,9 +164,7 @@ public partial class MainWindowViewModel(
             || !fontResult.Success
             || !mapResult.Success
             || !warMapResult.Success
-            || !floatingBarsResult.Success
-            || !targetWindowResult.Success
-            || !floatTargetResult.Success;
+            || windowResults.Any(result => !result.Success);
     }
 
     [RelayCommand(CanExecute = nameof(CanChange))]
@@ -197,7 +187,7 @@ public partial class MainWindowViewModel(
 
         maps.SelectionChanged += this.OnSelectionChanged;
         fonts.SelectionChanged += this.OnSelectionChanged;
-        windows.SelectionChanged += this.OnSelectionChanged;
+        windows.SelectionChanged += (sender, _) => this.OnSelectionChanged(sender, EventArgs.Empty);
         install.InstallSelected += this.OnInstallSelected;
         install.Installed += this.OnInstalled;
         install.UpdateChannelChanged += this.OnUpdateChannelChanged;
@@ -318,6 +308,7 @@ public partial class MainWindowViewModel(
 
         maps.IsEnabled = true;
         fonts.IsEnabled = true;
+        gameView.IsEnabled = true;
         windows.IsEnabled = true;
         this.StatusText = customPath;
 
@@ -330,6 +321,7 @@ public partial class MainWindowViewModel(
     {
         maps.IsEnabled = false;
         fonts.IsEnabled = false;
+        gameView.IsEnabled = false;
         windows.IsEnabled = false;
         this.HasUnsavedChanges = false;
         this.Selected = install;

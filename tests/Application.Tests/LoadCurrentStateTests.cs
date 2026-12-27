@@ -10,7 +10,7 @@ public class LoadCurrentStateTests
     {
         var persistedSettings = UiSettings.Default with
         {
-            Variants = new VariantSelection(MapSize: "large", TargetWindow: "purple", FloatTarget: "hud")
+            Variants = new VariantSelection(MapSize: "large", TargetWindow: "purple", SummaryWindow: "compact")
         };
         var settingsRepository = new StubSettingsRepository { Stored = persistedSettings };
         var fontStore = new StubFontDefinitionStore { ThrowNotFoundOnRead = true };
@@ -25,7 +25,7 @@ public class LoadCurrentStateTests
         Assert.Equal(persistedSettings, state.Settings);
         Assert.Equal("large", state.Settings.Variants.MapSize);
         Assert.Equal("purple", state.Settings.Variants.TargetWindow);
-        Assert.Equal("hud", state.Settings.Variants.FloatTarget);
+        Assert.Equal("compact", state.Settings.Variants.SummaryWindow);
         Assert.Null(state.FontsInXml);
     }
 

@@ -1,5 +1,4 @@
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TokaZerkUIConfig.Application;
@@ -12,10 +11,7 @@ public sealed partial class FontsViewModel : SectionViewModel
 {
     private const int RENDER_DEBOUNCE_MS = 150;
 
-    private static readonly Uri SceneBackgroundUri = new("avares://TokaZerkUIManager/Assets/scene_background.jpg");
-
     private readonly IUiPreviewRenderer previewRenderer;
-    private IReadOnlyList<SceneWindowBounds> sceneBounds = [];
     private bool loading;
     private string? loadError;
     private string? tierOrderMessage;
@@ -28,13 +24,11 @@ public sealed partial class FontsViewModel : SectionViewModel
         this.previewRenderer = previewRenderer;
         this.WindowOptions = windowOptions;
         this.IsEnabled = false;
-        windowOptions.SelectionChanged += (_, _) => this.RequestRender();
-
-        if (AssetLoader.Exists(SceneBackgroundUri))
+        windowOptions.SelectionChanged += (_, kind) =>
         {
-            using var stream = AssetLoader.Open(SceneBackgroundUri);
-            this.SceneBackground = new Bitmap(stream);
-        }
+            this.ShowWindowOf(kind);
+            this.RefreshPreview();
+        };
 
         this.Tiers =
         [
@@ -53,52 +47,28 @@ public sealed partial class FontsViewModel : SectionViewModel
 
     public event EventHandler? SelectionChanged;
 
-    public int SceneWidth => SceneLayout.WIDTH;
+    // The installed files, the fonts or the options are different.
+    public event EventHandler? PreviewChanged;
 
-    public int SceneHeight => SceneLayout.HEIGHT;
+    public VariantSelection Variants => this.WindowOptions.Selection;
 
-    public Bitmap? SceneBackground { get; }
-
-    public VariantSelection Variants => new(
-        TargetWindow: this.WindowOptions.SelectedTargetWindowId,
-        FloatTarget: this.WindowOptions.SelectedFloatTargetId,
-        FloatingBars: this.WindowOptions.SelectedFloatingBarsId);
+    public IReadOnlyList<PreviewWindow> PreviewWindowChoices => PreviewWindows.All;
 
     [ObservableProperty]
-    private Bitmap? scene;
+    private PreviewWindow selectedPreviewWindow = PreviewWindows.All[0];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsZoomed))]
-    private string? zoomedWindowId;
+    private Bitmap? preview;
 
-    [ObservableProperty]
-    private string? zoomedLabel;
+    partial void OnSelectedPreviewWindowChanged(PreviewWindow value) => this.RequestRender(0);
 
-    [ObservableProperty]
-    private Bitmap? zoomedPreview;
-
-    public bool IsZoomed => this.ZoomedWindowId is not null;
-
-    public void ZoomAt(double x, double y)
+    private void ShowWindowOf(VariantKind kind)
     {
-        var hit = this.sceneBounds.LastOrDefault(b => x >= b.X && x < b.X + b.Width && y >= b.Y && y < b.Y + b.Height);
-        if (hit is null)
+        var windows = PreviewWindows.For(kind);
+        if (!windows.Contains(this.SelectedPreviewWindow))
         {
-            return;
+            this.SelectedPreviewWindow = windows[0];
         }
-
-        this.ZoomedWindowId = hit.WindowId;
-        this.ZoomedLabel = PreviewWindows.All.FirstOrDefault(w => w.WindowId == hit.WindowId)?.Label ?? hit.WindowId;
-        this.RequestRender(0);
-    }
-
-    public void CloseZoom()
-    {
-        this.ZoomedWindowId = null;
-        this.ZoomedLabel = null;
-        var old = this.ZoomedPreview;
-        this.ZoomedPreview = null;
-        old?.Dispose();
     }
 
     [ObservableProperty]
@@ -141,7 +111,7 @@ public sealed partial class FontsViewModel : SectionViewModel
         var loadError = string.Join(Environment.NewLine, loadErrors.Where(error => error is not null));
         this.loadError = loadError.Length == 0 ? null : loadError;
         this.Validate();
-        this.RequestRender();
+        this.RefreshPreview();
     }
 
     [RelayCommand]
@@ -171,8 +141,21 @@ public sealed partial class FontsViewModel : SectionViewModel
         }
 
         this.Validate();
-        this.RequestRender();
+        this.RefreshPreview();
         this.SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task ReloadPreviewAsync()
+    {
+        await Task.Run(this.previewRenderer.Invalidate);
+        this.RequestRender(0);
+        this.PreviewChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RefreshPreview()
+    {
+        this.RequestRender();
+        this.PreviewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void SetApplyError(string? message)
@@ -248,31 +231,17 @@ public sealed partial class FontsViewModel : SectionViewModel
 
             var fonts = this.Current;
             var variants = this.Variants;
-            var zoomId = this.ZoomedWindowId;
+            var windowId = this.SelectedPreviewWindow.WindowId;
 
-            var sceneResult = await this.previewRenderer.RenderSceneAsync(this.CustomPath, fonts, variants, ct);
-            PreviewImage? zoomResult = null;
-            if (zoomId is not null)
-            {
-                zoomResult = await this.previewRenderer.RenderAsync(this.CustomPath, zoomId, fonts, variants, ct);
-            }
-
+            var image = await this.previewRenderer.RenderAsync(this.CustomPath, windowId, fonts, variants, ct);
             if (ct.IsCancellationRequested)
             {
                 return;
             }
 
-            this.sceneBounds = sceneResult.Windows;
-            var oldScene = this.Scene;
-            this.Scene = ToBitmap(sceneResult.PngBytes);
-            oldScene?.Dispose();
-
-            if (zoomResult is not null && this.ZoomedWindowId == zoomId)
-            {
-                var oldZoom = this.ZoomedPreview;
-                this.ZoomedPreview = ToBitmap(zoomResult.PngBytes);
-                oldZoom?.Dispose();
-            }
+            var previous = this.Preview;
+            this.Preview = ToBitmap(image.PngBytes);
+            previous?.Dispose();
 
             this.renderError = null;
             this.RefreshError();
@@ -284,6 +253,10 @@ public sealed partial class FontsViewModel : SectionViewModel
         {
             if (!ct.IsCancellationRequested)
             {
+                // The picture of another window would be misleading.
+                var previous = this.Preview;
+                this.Preview = null;
+                previous?.Dispose();
                 this.renderError = ex.Message;
                 this.RefreshError();
             }

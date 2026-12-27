@@ -67,7 +67,7 @@ public sealed record InstallProblem(InstallProblemCode Code, string What, string
         new(InstallProblemCode.NotAGameFolder, "This is not a Dark Age of Camelot folder", "Choose the folder that contains camelot.exe and a ui folder.");
 
     public static InstallProblem ServerNotSupported() =>
-        new(InstallProblemCode.ServerNotSupported, "This is a Blackthorn installation", "Only Eden is supported at the moment. Choose your Eden folder.");
+        new(InstallProblemCode.ServerNotSupported, "This is a Blackthorn installation", "Only Eden is supported at the moment. On Blackthorn, some windows or maps may be wrong or missing. Choose your Eden folder, or continue at your own risk.");
 
     public static InstallProblem GitCheckout(string folder) =>
         new(InstallProblemCode.GitCheckout, $"{folder} is a git checkout", "The tool does not replace it, because uncommitted work would be lost. Update it with git, or move it away.");

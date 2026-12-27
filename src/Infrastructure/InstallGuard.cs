@@ -21,7 +21,7 @@ public sealed class InstallGuard(IFileSystem fileSystem, Func<bool> isGameRunnin
 
     private void EnsureReady(UiInstall install, CancellationToken ct)
     {
-        if (install.Server == ServerKind.Blackthorn)
+        if (install.Server == ServerKind.Blackthorn && !install.IsRiskAccepted)
         {
             throw new InstallProblemException(InstallProblem.ServerNotSupported());
         }

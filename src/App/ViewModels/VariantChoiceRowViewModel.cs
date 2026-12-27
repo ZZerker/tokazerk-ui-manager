@@ -6,11 +6,14 @@ namespace TokaZerkUIConfig.App.ViewModels;
 public sealed partial class VariantChoiceRowViewModel(
     string id,
     string label,
+    string groupName,
     Action<VariantChoiceRowViewModel> selectionChanged) : ObservableObject, IDisposable
 {
     public string Id { get; } = id;
 
     public string Label { get; } = label;
+
+    public string GroupName { get; } = groupName;
 
     [ObservableProperty]
     private bool isSelected;

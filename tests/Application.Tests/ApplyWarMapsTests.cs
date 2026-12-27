@@ -48,6 +48,17 @@ public class ApplyWarMapsTests
         Assert.Equal(0, this.warMapStore.ApplyCalls);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task MissingBlackthornReleaseKeepsTheWarMapsOfTheUi(bool zoneNames, bool isSuccess)
+    {
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Blackthorn, new WarMapSet(zoneNames), CancellationToken.None);
+
+        Assert.Equal(isSuccess, result.Success);
+        Assert.Empty(this.releaseSource.Downloads);
+    }
+
     [Fact]
     public async Task MissingReleaseFailsAndKeepsTheSavedChoice()
     {

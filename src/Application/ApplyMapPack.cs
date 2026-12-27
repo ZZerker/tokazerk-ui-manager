@@ -39,13 +39,25 @@ public sealed class ApplyMapPack(
         return newest?.Tag == installed.Tag ? null : newest;
     }
 
+    // Blackthorn has maps without labels only.
+    internal async Task<MapPack> FindPublishedAsync(MapPack pack, ServerKind server, CancellationToken ct)
+    {
+        if (server != ServerKind.Blackthorn || !pack.Labels || await this.FindAsync(pack, server, ct).ConfigureAwait(false) is not null)
+        {
+            return pack;
+        }
+
+        var withoutLabels = pack with { Labels = false };
+        return await this.FindAsync(withoutLabels, server, ct).ConfigureAwait(false) is null ? pack : withoutLabels;
+    }
+
     internal async Task ApplyAsync(string customPath, ServerKind server, MapPack pack, IProgress<double>? progress, CancellationToken ct)
     {
         var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
         if (installed?.PackId != pack.Id)
         {
             var release = await this.FindAsync(pack, server, ct).ConfigureAwait(false)
-                ?? throw new InstallProblemException(new InstallProblem(InstallProblemCode.NoRelease, $"The map pack {pack.Id} is not published for {server} yet", "Choose another map size."));
+                ?? throw new InstallProblemException(new InstallProblem(InstallProblemCode.NoRelease, $"The map pack {pack.Id} is not published for {server} yet", "Choose another map size, or maps with or without labels."));
             await this.DownloadAsync(customPath, pack.Id, release, progress, ct).ConfigureAwait(false);
         }
 

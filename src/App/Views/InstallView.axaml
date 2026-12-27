@@ -119,7 +119,8 @@
           <TextBlock Text="{Binding Problem.WhatToDo}" TextWrapping="Wrap" />
           <TextBlock Text="Nothing was changed in your game." Foreground="{DynamicResource TextSecondaryBrush}" />
           <WrapPanel Margin="0,6,0,0">
-            <Button Content="Try again" Command="{Binding RetryCommand}" Margin="0,0,8,0" />
+            <Button Content="Try again" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" Margin="0,0,8,0" />
+            <Button Content="I understand the risk, continue" Command="{Binding AcceptRiskCommand}" IsVisible="{Binding CanAcceptRisk}" Margin="0,0,8,0" />
             <Button Content="Install the beta" Command="{Binding InstallBetaCommand}" IsVisible="{Binding CanInstallBeta}" Margin="0,0,8,0" />
             <Button Content="Install without new maps" Command="{Binding InstallWithoutMapsCommand}" IsVisible="{Binding CanInstallWithoutMaps}" Margin="0,0,8,0" />
             <Button Content="Restart as administrator" Command="{Binding RestartAsAdministratorCommand}" IsVisible="{Binding CanRestartAsAdministrator}" Margin="0,0,8,0" />

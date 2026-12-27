@@ -283,6 +283,32 @@ public sealed class InstallFlowTests : IDisposable
         Assert.Empty(this.releases.Downloads);
     }
 
+    [Fact]
+    public async Task BlackthornInstallsAfterTheRiskIsAccepted()
+    {
+        string[] warMapFiles = ["realmwar_agramon.xml", "realmwar_alb.xml", "realmwar_hib.xml", "realmwar_mid.xml"];
+        var assets = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "assets.xml"), Encoding.Latin1);
+        this.releases.Files["ui"] = Zip(
+        [
+            ("custom/tokazerk.json", MARKER.Replace("%", "2.0.0")),
+            ("custom/assets.xml", assets),
+            .. warMapFiles.Select(file => ($"custom/{file}", "new frontiers")),
+            .. warMapFiles.Select(file => ($"custom/Options/RealmWar/OF/{file}", "old frontiers")),
+            ("custom/Options/RealmWarSymbols/OF_3D/realmwar_key.xml", "old frontiers"),
+        ]);
+        var blackthorn = this.install with { Server = ServerKind.Blackthorn, IsRiskAccepted = true };
+
+        var result = await this.CreateUseCase().ExecuteAsync(blackthorn, Release, false, null, CancellationToken.None);
+
+        Assert.True(result.Success, this.log.Text);
+        Assert.Contains("without labels", Assert.Single(result.Warnings));
+        Assert.Equal(["blackthorn-ui-maps-512-nolabels.zip"], this.releases.Requested.Distinct());
+        Assert.Equal("old frontiers", File.ReadAllText(this.Custom("realmwar_alb.xml")));
+        var settings = await new JsonSettingsRepository(this.fileSystem).LoadAsync(this.install.CustomPath, CancellationToken.None);
+        Assert.Equal("512-nolabels", settings?.Variants.MapSize);
+        Assert.Equal(VariantTable.OLD_FRONTIERS_ID, settings?.Variants.RealmWar);
+    }
+
     private async Task InstallOlderVersionAsync()
     {
         Assert.True((await this.InstallAsync()).Success, this.log.Text);
@@ -392,8 +418,13 @@ public sealed class InstallFlowTests : IDisposable
 
         public Task<ReleaseInfo?> GetNewestWithAssetAsync(string owner, string repo, Func<string, bool> assetFilter, CancellationToken ct)
         {
-            string[] names = ["daoc-ui-maps-256-labels.zip", "daoc-ui-maps-512-labels.zip", "daoc-ui-maps-warmaps-labels.zip"];
-            var name = names.Single(assetFilter);
+            string[] names = ["daoc-ui-maps-256-labels.zip", "daoc-ui-maps-512-labels.zip", "daoc-ui-maps-warmaps-labels.zip", "blackthorn-ui-maps-512-nolabels.zip"];
+            var name = names.SingleOrDefault(assetFilter);
+            if (name is null)
+            {
+                return Task.FromResult<ReleaseInfo?>(null);
+            }
+
             this.Requested.Add(name);
             var url = name.Contains("warmaps", StringComparison.Ordinal) ? "warmaps" : "maps";
             return Task.FromResult<ReleaseInfo?>(new ReleaseInfo(new SemVer(1, 5, 0), "v1.5.0", name, url, ""));
@@ -425,9 +456,6 @@ public sealed class InstallFlowTests : IDisposable
     private sealed class FakePreview : IUiPreviewRenderer
     {
         public Task<PreviewImage> RenderAsync(string customPath, string windowId, FontSettings settings, VariantSelection variants, CancellationToken ct) =>
-            throw new NotSupportedException();
-
-        public Task<ScenePreview> RenderSceneAsync(string customPath, FontSettings fonts, VariantSelection variants, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public void Invalidate()

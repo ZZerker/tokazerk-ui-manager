@@ -9,9 +9,10 @@ public static class DependencyInjection
     {
         services.AddTransient<InstallViewModel>();
         services.AddTransient<MapsViewModel>();
-        services.AddTransient<FontsViewModel>();
-        // FontsViewModel shows it, MainWindowViewModel applies it: both need the same instance.
+        // Several view models work with these: all need the same instance.
         services.AddSingleton<WindowsViewModel>();
+        services.AddSingleton<FontsViewModel>();
+        services.AddTransient<GameViewModel>();
         services.AddTransient<MainWindowViewModel>();
 
         return services;

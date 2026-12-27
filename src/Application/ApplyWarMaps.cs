@@ -17,12 +17,15 @@ public sealed class ApplyWarMaps(
             if (installed?.SetId != warMaps.Id)
             {
                 var release = await this.FindAsync(warMaps, server, ct).ConfigureAwait(false);
-                if (release is null)
+                if (release is not null)
                 {
+                    await this.DownloadAsync(customPath, warMaps.Id, release, ct).ConfigureAwait(false);
+                }
+                else if (server != ServerKind.Blackthorn || installed is not null || warMaps.ZoneNames != UiSettings.Default.Variants.WarMapZoneNames)
+                {
+                    // Without a release for Blackthorn, the default means the war maps of the UI itself.
                     return ApplyResult.Fail($"War maps are not published for {server} yet.");
                 }
-
-                await this.DownloadAsync(customPath, warMaps.Id, release, ct).ConfigureAwait(false);
             }
 
             var existing = await settingsRepository.LoadAsync(customPath, ct).ConfigureAwait(false) ?? UiSettings.Default;

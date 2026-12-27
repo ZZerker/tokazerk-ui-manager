@@ -1,6 +1,3 @@
-using System.IO.Abstractions;
-using System.Xml.Linq;
-using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Model;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
@@ -11,19 +8,15 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 {
-    private static readonly IReadOnlyList<string> SkippedFolders =
-        ["maps", "Options", "warmap", "tokazerk_config"];
-
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-    private static readonly FileSystem PreviewFiles = new();
-
     private readonly SemaphoreSlim gate = new(1, 1);
-    private readonly Dictionary<string, XElement?> overrideCache = new(StringComparer.OrdinalIgnoreCase);
 
     private string? cachedPath;
     private RenderContext? context;
+    private Package? package;
+    private VariantSelection? appliedVariants;
 
     public async Task<PreviewImage> RenderAsync(
         string customPath,
@@ -32,13 +25,13 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         VariantSelection variants,
         CancellationToken ct)
     {
-        var normalizedPath = Path.GetFullPath(customPath);
+        var normalizedPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(customPath));
 
         await this.gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var context = await this.EnsureContextAsync(normalizedPath, ct).ConfigureAwait(false);
-            ApplyFontSettings(context.Package, settings);
+            var context = await this.EnsureContextAsync(normalizedPath, variants, ct).ConfigureAwait(false);
+            PreviewPackage.ApplyFontSettings(context.Package, settings);
 
             var window = context.Package.Windows.Find(w => string.Equals(w.Id, windowId, StringComparison.OrdinalIgnoreCase));
             if (window is null)
@@ -49,8 +42,7 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
             return await Task.Run(
                 () =>
                 {
-                    var overrides = this.ResolveOverrides(normalizedPath, variants);
-                    using var rendered = RenderWindow(context, window, overrides);
+                    using var rendered = WindowRenderer.Render(context, window.Node);
                     using var image = SKImage.FromBitmap(rendered.Bitmap);
                     using var data = image.Encode(SKEncodedImageFormat.Png, 100);
                     return new PreviewImage(data.ToArray(), rendered.Bitmap.Width, rendered.Bitmap.Height, rendered.Failures.Count);
@@ -63,75 +55,12 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         }
     }
 
-    public async Task<ScenePreview> RenderSceneAsync(
-        string customPath,
-        FontSettings fonts,
-        VariantSelection variants,
-        CancellationToken ct)
-    {
-        var normalizedPath = Path.GetFullPath(customPath);
-
-        await this.gate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            var context = await this.EnsureContextAsync(normalizedPath, ct).ConfigureAwait(false);
-            ApplyFontSettings(context.Package, fonts);
-
-            var scenePreview = await Task.Run(
-                () =>
-                {
-                    var overrides = this.ResolveOverrides(normalizedPath, variants);
-                    using var scene = new SKBitmap(SceneLayout.WIDTH, SceneLayout.HEIGHT);
-                    using var canvas = new SKCanvas(scene);
-                    canvas.Clear(SKColors.Transparent);
-
-                    var bounds = new List<SceneWindowBounds>();
-                    var failures = 0;
-
-                    foreach (var placed in SceneLayout.Windows)
-                    {
-                        if (ct.IsCancellationRequested)
-                        {
-                            return null;
-                        }
-
-                        var window = context.Package.Windows.Find(w => string.Equals(w.Id, placed.WindowId, StringComparison.OrdinalIgnoreCase));
-                        if (window is null)
-                        {
-                            continue;
-                        }
-
-                        using var rendered = RenderWindow(context, window, overrides, placed);
-                        canvas.DrawBitmap(rendered.Bitmap, placed.X, placed.Y);
-                        bounds.Add(new SceneWindowBounds(placed.WindowId, placed.X, placed.Y, rendered.Bitmap.Width, rendered.Bitmap.Height));
-                        failures += rendered.Failures.Count;
-                    }
-
-                    canvas.Flush();
-                    using var image = SKImage.FromBitmap(scene);
-                    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-                    return new ScenePreview(data.ToArray(), scene.Width, scene.Height, bounds, failures);
-                },
-                CancellationToken.None).ConfigureAwait(false);
-
-            ct.ThrowIfCancellationRequested();
-            return scenePreview!;
-        }
-        finally
-        {
-            this.gate.Release();
-        }
-    }
-
     public void Invalidate()
     {
         this.gate.Wait();
         try
         {
-            this.context?.Dispose();
-            this.context = null;
-            this.cachedPath = null;
-            this.overrideCache.Clear();
+            this.Clear();
         }
         finally
         {
@@ -144,8 +73,7 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         this.gate.Wait();
         try
         {
-            this.context?.Dispose();
-            this.context = null;
+            this.Clear();
         }
         finally
         {
@@ -155,151 +83,43 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         this.gate.Dispose();
     }
 
-    private async Task<RenderContext> EnsureContextAsync(string normalizedPath, CancellationToken ct)
+    private void Clear()
     {
-        if (this.context is not null && string.Equals(this.cachedPath, normalizedPath, PathComparison))
-        {
-            return this.context;
-        }
-
         this.context?.Dispose();
         this.context = null;
+        this.package = null;
         this.cachedPath = null;
-        this.overrideCache.Clear();
+        this.appliedVariants = null;
+    }
 
-        var package = await Task.Run(() => PackageLoader.LoadFromDirectory(normalizedPath, SkippedFolders), ct).ConfigureAwait(false);
-        var created = new RenderContext(package, new RenderOptions { MarkMissing = false, ShowEditorHints = false });
-        this.context = created;
-        this.cachedPath = normalizedPath;
+    private async Task<RenderContext> EnsureContextAsync(string normalizedPath, VariantSelection variants, CancellationToken ct)
+    {
+        if (this.package is null || !string.Equals(this.cachedPath, normalizedPath, PathComparison))
+        {
+            this.Clear();
+            this.package = await Task.Run(
+                () => PreviewPackage.Load(normalizedPath),
+                ct).ConfigureAwait(false);
+            this.cachedPath = normalizedPath;
+        }
+
+        if (this.context is null || this.appliedVariants != variants)
+        {
+            // The textures and templates of the previous choice are cached in the context.
+            this.context?.Dispose();
+            this.context = null;
+            var loaded = this.package;
+            this.context = await Task.Run(
+                () =>
+                {
+                    PreviewPackage.ApplyVariants(loaded, normalizedPath, variants);
+                    return PreviewPackage.CreateContext(loaded);
+                },
+                CancellationToken.None).ConfigureAwait(false);
+            this.appliedVariants = variants;
+        }
+
         ct.ThrowIfCancellationRequested();
-        return created;
-    }
-
-    private static RenderedWindow RenderWindow(RenderContext context, WindowDef window, IReadOnlyDictionary<string, XElement> overrides)
-    {
-        if (overrides.TryGetValue(Path.GetFileName(window.File), out var node))
-        {
-            return WindowRenderer.Render(context, node);
-        }
-
-        return WindowRenderer.Render(context, window);
-    }
-
-    private static RenderedWindow RenderWindow(RenderContext context, WindowDef window, IReadOnlyDictionary<string, XElement> overrides, SceneWindow placed)
-    {
-        if (placed.Width is null && placed.Height is null)
-        {
-            return RenderWindow(context, window, overrides);
-        }
-
-        var node = new XElement(overrides.TryGetValue(Path.GetFileName(window.File), out var overridden) ? overridden : window.Node);
-        var growX = Resize(node, "Width", placed.Width);
-        var growY = Resize(node, "Height", placed.Height);
-
-        foreach (var element in node.Elements().Where(e => e.Name.LocalName.EndsWith("Def", StringComparison.Ordinal)))
-        {
-            var alignment = element.Element("Alignment");
-            if (IsFlagSet(alignment, "GrowWidth"))
-            {
-                Grow(element, "Width", growX);
-            }
-
-            if (IsFlagSet(alignment, "GrowHeight"))
-            {
-                Grow(element, "Height", growY);
-            }
-        }
-
-        return WindowRenderer.Render(context, node);
-    }
-
-    private static int Resize(XElement node, string axis, int? size)
-    {
-        if (size is not { } target || !int.TryParse(node.Element(axis)?.Value, out var declared))
-        {
-            return 0;
-        }
-
-        node.SetElementValue(axis, target);
-        return target - declared;
-    }
-
-    private static void Grow(XElement element, string axis, int delta)
-    {
-        if (delta != 0 && int.TryParse(element.Element(axis)?.Value, out var size))
-        {
-            element.SetElementValue(axis, size + delta);
-        }
-    }
-
-    private static bool IsFlagSet(XElement? alignment, string flag)
-    {
-        return string.Equals(alignment?.Element(flag)?.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private Dictionary<string, XElement> ResolveOverrides(string customPath, VariantSelection variants)
-    {
-        var result = new Dictionary<string, XElement>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var variant in VariantTable.All)
-        {
-            var choice = VariantTable.Resolve(variant, variants);
-            foreach (var file in variant.TargetFiles)
-            {
-                var node = this.LoadOverride(ChoiceSourcePath(customPath, variant, choice, file));
-                if (node is not null)
-                {
-                    result[file] = node;
-                }
-            }
-        }
-
-        return result;
-    }
-
-    private static string ChoiceSourcePath(string customPath, Variant variant, VariantChoice choice, string file)
-    {
-        if (choice.SourceFolder is not null)
-        {
-            return Path.Combine(customPath, choice.SourceFolder, file);
-        }
-
-        var backup = Path.Combine(customPath, ConfigPaths.BACKUP_DIR, file);
-        return File.Exists(backup) && VariantFiles.IsChoiceInstalled(PreviewFiles, customPath, variant, file)
-            ? backup
-            : Path.Combine(customPath, file);
-    }
-
-    private XElement? LoadOverride(string sourcePath)
-    {
-        if (this.overrideCache.TryGetValue(sourcePath, out var cached))
-        {
-            return cached;
-        }
-
-        XElement? node = null;
-        if (File.Exists(sourcePath))
-        {
-            var bytes = File.ReadAllBytes(sourcePath);
-            var text = PackageLoader.XmlEncodingOf(bytes).GetString(bytes);
-            node = XDocument.Parse(text).Descendants().FirstOrDefault(e => e.Name.LocalName == "WindowTemplate");
-        }
-
-        this.overrideCache[sourcePath] = node;
-        return node;
-    }
-
-    private static void ApplyFontSettings(Package package, FontSettings settings)
-    {
-        foreach (var tier in Enum.GetValues<FontTier>())
-        {
-            foreach (var name in FontTierInfo.DefinitionNames(tier))
-            {
-                if (package.Fonts.TryGetValue(name, out var font))
-                {
-                    font.Height = settings.Get(tier);
-                }
-            }
-        }
+        return this.context;
     }
 }
