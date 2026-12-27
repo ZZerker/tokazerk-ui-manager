@@ -1,6 +1,8 @@
 namespace TokaZerkUIConfig.Domain;
 
-public sealed record SceneWindow(string WindowId, int X, int Y, int? Width = null, int? Height = null);
+public sealed record SceneWindow(string WindowId, int X, int Y, int? Width = null, int? Height = null, ScenePlayer? Player = null);
+
+public sealed record ScenePlayer(int X, int Y);
 
 public static class SceneLayout
 {
@@ -28,7 +30,7 @@ public static class SceneLayout
         new SceneWindow("new_group_window", 1572, 660),
         new SceneWindow("custom10_window", 1647, 818),
         new SceneWindow("custom1_window", 1537, 967),
-        new SceneWindow("realmwar_alb", 8, 8),
+        new SceneWindow("realmwar_alb", 8, 8, Player: new ScenePlayer(189, 220)),
         new SceneWindow("realmwar_key", 310, 8),
         new SceneWindow("performance", 480, 8),
         new SceneWindow("stats_index", 1728, 2),

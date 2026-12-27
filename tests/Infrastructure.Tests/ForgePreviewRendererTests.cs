@@ -1,3 +1,4 @@
+using SkiaSharp;
 using TokaZerkUIConfig.Domain;
 using TokaZerkUIConfig.Domain.Ports;
 using TokaZerkUIConfig.Infrastructure;
@@ -100,6 +101,30 @@ public class ForgePreviewRendererTests
         var second = await renderer.RenderSceneAsync(path, FontSettings.Default.With(FontTier.Small, 14), new VariantSelection(), CancellationToken.None);
 
         Assert.NotEqual(first.PngBytes, second.PngBytes);
+    }
+
+    [RealPackageTheory]
+    [InlineData(VariantChoice.DEFAULT_ID)]
+    [InlineData(VariantTable.OLD_FRONTIERS_ID)]
+    public async Task RenderSceneAsync_PointerChanged_ShowsThePlayerOnTheWarMap(string warMap)
+    {
+        var path = RealPackageLocator.ResolvePath();
+        using var renderer = new ForgePreviewRenderer();
+        var selection = new VariantSelection().With(VariantKind.WarMap, warMap);
+
+        var pink = await renderer.RenderSceneAsync(path, FontSettings.Default, selection, CancellationToken.None);
+        var red = await renderer.RenderSceneAsync(path, FontSettings.Default, selection.With(VariantKind.MapPointer, VariantTable.RED_POINTER_ID), CancellationToken.None);
+
+        var placed = SceneLayout.Windows.Single(window => window.Player is not null);
+        Assert.NotEqual(PlayerPixels(pink, placed), PlayerPixels(red, placed));
+    }
+
+    private static SKColor[] PlayerPixels(ScenePreview scene, SceneWindow placed)
+    {
+        using var picture = SKBitmap.Decode(scene.PngBytes);
+        var left = placed.X + placed.Player!.X;
+        var top = placed.Y + placed.Player.Y;
+        return Enumerable.Range(0, 19 * 19).Select(i => picture.GetPixel(left + i % 19, top + i / 19)).ToArray();
     }
 
     [RealPackageFact]

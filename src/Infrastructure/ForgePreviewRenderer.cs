@@ -9,6 +9,8 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 {
+    private const string PLAYER_TEMPLATE = "player_location2";
+
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -158,12 +160,17 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 
     private static RenderedWindow RenderPlacedWindow(RenderContext context, WindowDef window, SceneWindow placed)
     {
-        if (placed.Width is null && placed.Height is null)
+        if (placed.Width is null && placed.Height is null && placed.Player is null)
         {
             return WindowRenderer.Render(context, window);
         }
 
         var node = new XElement(window.Node);
+        if (placed.Player is { } player)
+        {
+            node.Add(PlayerPosition(player));
+        }
+
         var growX = Resize(node, "Width", placed.Width);
         var growY = Resize(node, "Height", placed.Height);
 
@@ -183,6 +190,12 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 
         return WindowRenderer.Render(context, node);
     }
+
+    private static XElement PlayerPosition(ScenePlayer player) =>
+        new(
+            "ImageAreaDef",
+            new XElement("Position", new XElement("X", player.X), new XElement("Y", player.Y)),
+            new XElement("TemplateName", PLAYER_TEMPLATE));
 
     private static int Resize(XElement node, string axis, int? size)
     {
