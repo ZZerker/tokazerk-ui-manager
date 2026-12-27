@@ -275,12 +275,22 @@ public sealed class InstallFlowTests : IDisposable
         this.isGameRunning = true;
         Assert.Equal(InstallProblemCode.GameRunning, (await this.InstallAsync()).Problem?.Code);
 
-        var blackthorn = await this.CreateUseCase().ExecuteAsync(this.install with { Server = ServerKind.Blackthorn }, Release, false, null, CancellationToken.None);
-        Assert.Equal(InstallProblemCode.ServerNotSupported, blackthorn.Problem?.Code);
-
         File.Delete(Path.Combine(this.root, "camelot.exe"));
         Assert.Equal(InstallProblemCode.NotAGameFolder, (await this.InstallAsync()).Problem?.Code);
         Assert.Empty(this.releases.Downloads);
+    }
+
+    [Fact]
+    public async Task BlackthornGetsTheSamePackage()
+    {
+        Assert.True((await this.InstallAsync()).Success, this.log.Text);
+        var eden = this.Snapshot();
+
+        var result = await this.CreateUseCase().ExecuteAsync(this.install with { Server = ServerKind.Blackthorn }, Release, false, null, CancellationToken.None);
+
+        Assert.True(result.Success, this.log.Text);
+        Assert.Empty(result.Warnings);
+        Assert.Equal(eden, this.Snapshot());
     }
 
     private async Task InstallOlderVersionAsync()

@@ -343,7 +343,7 @@ public sealed partial class InstallViewModel(
 
     public async Task<AvailableUpdates?> FindUpdatesAsync(CancellationToken ct)
     {
-        if (this.SelectedInstall is null || this.IsInstalling)
+        if (this.SelectedInstall is null || !this.CanInstall())
         {
             return null;
         }

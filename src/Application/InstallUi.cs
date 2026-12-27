@@ -192,7 +192,7 @@ public sealed class InstallUi(
             throw new InstallProblemException(InstallProblem.MapsFailed(InstallProblems.From(ex, install.CustomPath)), ex);
         }
 
-        var warMaps = await applyWarMaps.ExecuteAsync(staging, install.Server, new WarMapSet(settings.Variants.WarMapZoneNames), ct).ConfigureAwait(false);
+        var warMaps = await applyWarMaps.ExecuteAsync(staging, install.Server, new WarMapSet(settings.Variants.WarMapZoneNames), null, ct).ConfigureAwait(false);
         if (!warMaps.Success)
         {
             log.Write($"War maps: {warMaps.Error}");

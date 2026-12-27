@@ -39,7 +39,7 @@ public class MapPackTests
     [Theory]
     [InlineData(ServerKind.Eden, "daoc-ui-maps-512-nolabels.zip")]
     [InlineData(ServerKind.Unknown, "daoc-ui-maps-512-nolabels.zip")]
-    [InlineData(ServerKind.Blackthorn, "blackthorn-ui-maps-512-nolabels.zip")]
+    [InlineData(ServerKind.Blackthorn, "daoc-ui-maps-512-nolabels.zip")]
     public void AssetName_UsesServerPrefix(ServerKind server, string expected)
     {
         Assert.Equal(expected, new MapPack(512, false).AssetName(server));

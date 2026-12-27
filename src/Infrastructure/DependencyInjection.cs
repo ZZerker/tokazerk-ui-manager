@@ -28,6 +28,8 @@ public static class DependencyInjection
         services.AddSingleton<IMapThumbnailSource, DdsThumbnailSource>();
         services.AddSingleton<IMapPackStore, ZipMapPackStore>();
         services.AddSingleton<IWarMapStore, ZipWarMapStore>();
+        services.AddSingleton<ILauncherMapStore>(provider =>
+            new EdenLauncherMapStore(provider.GetRequiredService<IFileSystem>(), provider.GetRequiredService<LocatorEnvironment>()));
         services.AddSingleton<IMapPreviewSource, GitHubMapPreviewSource>();
         services.AddSingleton<ISelfUpdater, ExeSwapSelfUpdater>();
 

@@ -37,7 +37,7 @@ public class JsonToolConfigStoreTests
     }
 
     [Fact]
-    public async Task LoadReturnsDefaultWhenFileIsMissing()
+    public async Task LoadReturnsNothingWhenFileIsMissing()
     {
         var fileSystem = new MockFileSystem();
         var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
@@ -45,7 +45,14 @@ public class JsonToolConfigStoreTests
 
         var config = await store.LoadAsync(CancellationToken.None);
 
-        Assert.Equal(ToolConfig.Default, config);
+        Assert.Null(config);
+    }
+
+    [Fact]
+    public void ABetaToolIncludesBetaReleasesByDefault()
+    {
+        Assert.Equal(UpdateChannel.Beta, ToolConfig.For(new SemVer(1, 0, 0, 0, 4)).UpdateChannel);
+        Assert.Equal(UpdateChannel.Stable, ToolConfig.For(new SemVer(1, 0, 0)).UpdateChannel);
     }
 
     [Fact]
@@ -100,7 +107,7 @@ public class JsonToolConfigStoreTests
 
         var config = await store.LoadAsync(CancellationToken.None);
 
-        Assert.Equal(UpdateChannel.Stable, config.UpdateChannel);
+        Assert.Equal(UpdateChannel.Stable, config!.UpdateChannel);
         Assert.False(config.CheckForUpdatesOnStart);
     }
 
@@ -116,7 +123,7 @@ public class JsonToolConfigStoreTests
 
         var config = await store.LoadAsync(CancellationToken.None);
 
-        Assert.Equal(UpdateChannel.Stable, config.UpdateChannel);
+        Assert.Equal(UpdateChannel.Stable, config!.UpdateChannel);
         Assert.False(config.CheckForUpdatesOnStart);
     }
 
@@ -132,12 +139,12 @@ public class JsonToolConfigStoreTests
 
         var config = await store.LoadAsync(CancellationToken.None);
 
-        Assert.Equal(UpdateChannel.Stable, config.UpdateChannel);
+        Assert.Equal(UpdateChannel.Stable, config!.UpdateChannel);
         Assert.False(config.CheckForUpdatesOnStart);
     }
 
     [Fact]
-    public async Task MissingBasePathLoadsDefaultAndRejectsSave()
+    public async Task MissingBasePathLoadsNothingAndRejectsSave()
     {
         var fileSystem = new MockFileSystem();
         var environment = new LocatorEnvironment(null, null, null, null, IsWindows: true);
@@ -147,7 +154,7 @@ public class JsonToolConfigStoreTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => store.SaveAsync(ToolConfig.Default, CancellationToken.None));
 
-        Assert.Equal(ToolConfig.Default, config);
+        Assert.Null(config);
         Assert.Contains("user configuration directory", exception.Message);
     }
 

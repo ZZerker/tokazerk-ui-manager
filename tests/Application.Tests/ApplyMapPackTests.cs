@@ -56,20 +56,7 @@ public class ApplyMapPackTests
         var filter = Assert.Single(this.releaseSource.Filters);
         Assert.True(filter(Pack.AssetName(ServerKind.Eden)));
         Assert.False(filter(MapPack.Default.AssetName(ServerKind.Eden)));
-        Assert.False(filter(Pack.AssetName(ServerKind.Blackthorn)));
         Assert.Empty(this.releaseSource.IncludePreReleaseRequests);
-    }
-
-    [Fact]
-    public async Task BlackthornInstallLooksForBlackthornPack()
-    {
-        this.Publish();
-
-        await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Blackthorn, Pack, null, CancellationToken.None);
-
-        var filter = Assert.Single(this.releaseSource.Filters);
-        Assert.True(filter("blackthorn-ui-maps-1024-nolabels.zip"));
-        Assert.False(filter("daoc-ui-maps-1024-nolabels.zip"));
     }
 
     [Fact]

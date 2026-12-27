@@ -30,21 +30,11 @@ public class VariantTableTests
     }
 
     [Fact]
-    public void FloatTarget_HasExpectedShape()
-    {
-        var variant = VariantTable.Get(VariantKind.FloatTarget);
-
-        Assert.Equal(["float_target_window.xml"], variant.TargetFiles);
-        Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: null });
-        Assert.Contains(variant.Choices, c => c is { Id: "hud", SourceFolder: "Options/floatTargetWindow" });
-    }
-
-    [Fact]
     public void FloatingBars_AreRoundByDefault()
     {
         var variant = VariantTable.Get(VariantKind.FloatingBars);
 
-        Assert.Equal(12, variant.TargetFiles.Count);
+        Assert.Equal(10, variant.TargetFiles.Count);
         Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: null, Label: "Round" });
         Assert.Contains(variant.Choices, c => c is { Id: "square", SourceFolder: "Options/FloatingBars/square" });
     }
@@ -62,5 +52,33 @@ public class VariantTableTests
 
         Assert.Equal(targetWindow, choice.Id);
         Assert.Equal(expectedFolder, choice.SourceFolder);
+    }
+
+    [Theory]
+    [InlineData(VariantKind.Summary, "default", "Options/FloatingBars/square")]
+    [InlineData(VariantKind.Summary, "compact", "Options/Summary/Compact/square")]
+    [InlineData(VariantKind.NewSummary, "default", "Options/FloatingBars/square")]
+    [InlineData(VariantKind.NewSummary, "hud", "Options/HUD")]
+    [InlineData(VariantKind.MapPointer, "default", null)]
+    public void Resolve_WithSquareBars_UsesTheSquareFilesWhereTheyExist(VariantKind kind, string choiceId, string? expectedFolder)
+    {
+        var selection = new VariantSelection(FloatingBars: "square").With(kind, choiceId);
+
+        Assert.Equal(expectedFolder, VariantTable.Resolve(VariantTable.Get(kind), selection).SourceFolder);
+    }
+
+    [Fact]
+    public void Selection_RemembersEveryKind()
+    {
+        foreach (var variant in VariantTable.All)
+        {
+            foreach (var choice in variant.Choices)
+            {
+                var selection = new VariantSelection().With(variant.Kind, choice.Id);
+
+                Assert.Equal(choice.Id, selection.Get(variant.Kind));
+                Assert.All(VariantTable.All.Where(v => v != variant), v => Assert.Equal(VariantChoice.DEFAULT_ID, selection.Get(v.Kind)));
+            }
+        }
     }
 }

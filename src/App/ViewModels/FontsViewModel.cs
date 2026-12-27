@@ -59,11 +59,6 @@ public sealed partial class FontsViewModel : SectionViewModel
 
     public Bitmap? SceneBackground { get; }
 
-    public VariantSelection Variants => new(
-        TargetWindow: this.WindowOptions.SelectedTargetWindowId,
-        FloatTarget: this.WindowOptions.SelectedFloatTargetId,
-        FloatingBars: this.WindowOptions.SelectedFloatingBarsId);
-
     [ObservableProperty]
     private Bitmap? scene;
 
@@ -247,7 +242,7 @@ public sealed partial class FontsViewModel : SectionViewModel
             this.IsRendering = true;
 
             var fonts = this.Current;
-            var variants = this.Variants;
+            var variants = this.WindowOptions.Selection;
             var zoomId = this.ZoomedWindowId;
 
             var sceneResult = await this.previewRenderer.RenderSceneAsync(this.CustomPath, fonts, variants, ct);

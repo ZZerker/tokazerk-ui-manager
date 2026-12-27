@@ -30,7 +30,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         this.SizeChoices = MapPackTable.Sizes
             .Select(size => new MapPackChoiceViewModel(
                 size.ToString(CultureInfo.InvariantCulture),
-                size == MapPack.Default.Size ? $"{size} px (default)" : $"{size} px",
+                $"{size} px, {MapPackTable.ApproximateMegabytes(size)} MB{(size == MapPack.Default.Size ? " (default)" : string.Empty)}",
                 this.OnSizeSelected))
             .ToArray();
         this.LabelChoices =
@@ -61,6 +61,17 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
 
     public event EventHandler? SelectionChanged;
 
+    public static bool IsLauncherSupported => OperatingSystem.IsWindows();
+
+    [ObservableProperty]
+    private bool isLauncherFound;
+
+    [ObservableProperty]
+    private bool useMapsInLauncher;
+
+    [ObservableProperty]
+    private string launcherText = string.Empty;
+
     [ObservableProperty]
     private string? error;
 
@@ -72,12 +83,6 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
 
     [ObservableProperty]
     private bool isPreviewUnavailable;
-
-    [ObservableProperty]
-    private bool isApplying;
-
-    [ObservableProperty]
-    private double applyProgress;
 
     public async Task LoadAsync(string customPath, ServerKind server, CurrentState state, CancellationToken ct)
     {
@@ -106,13 +111,40 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         }
     }
 
+    public void LoadLauncher(LauncherMaps? launcher, bool useMapsInLauncher)
+    {
+        this.isLoadingSelection = true;
+        this.UseMapsInLauncher = useMapsInLauncher;
+        this.isLoadingSelection = false;
+        this.ShowLauncher(launcher);
+    }
+
+    public void ShowLauncher(LauncherMaps? launcher)
+    {
+        this.IsLauncherFound = launcher is not null;
+        this.LauncherText = launcher switch
+        {
+            null => "The Eden launcher was not found.",
+            { InstalledTag: { } tag } => $"Our maps {tag} are installed in the launcher.",
+            _ => "The launcher shows its own maps.",
+        };
+    }
+
+    partial void OnUseMapsInLauncherChanged(bool value)
+    {
+        if (!this.isLoadingSelection)
+        {
+            this.SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public void Dispose()
     {
         this.Preview?.Dispose();
         this.Preview = null;
     }
 
-    private async Task RefreshPreviewAsync(CancellationToken ct)
+    public async Task RefreshPreviewAsync(CancellationToken ct)
     {
         var revision = ++this.previewRevision;
         var pack = this.SelectedPack;

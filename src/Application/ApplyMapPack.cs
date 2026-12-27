@@ -44,6 +44,7 @@ public sealed class ApplyMapPack(
         var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
         if (installed?.PackId != pack.Id)
         {
+            progress?.Report(0);
             var release = await this.FindAsync(pack, server, ct).ConfigureAwait(false)
                 ?? throw new InstallProblemException(new InstallProblem(InstallProblemCode.NoRelease, $"The map pack {pack.Id} is not published for {server} yet", "Choose another map size."));
             await this.DownloadAsync(customPath, pack.Id, release, progress, ct).ConfigureAwait(false);

@@ -3,9 +3,13 @@ using TokaZerkUIConfig.Domain.Ports;
 
 namespace TokaZerkUIConfig.Application;
 
-public sealed record AvailableUpdates(InstalledUi Installed, ReleaseInfo? Ui, ReleaseInfo? Maps, ReleaseInfo? WarMaps)
+public sealed record AvailableUpdates(InstalledUi Installed, ReleaseInfo? Ui, ReleaseInfo? Maps, ReleaseInfo? WarMaps, LauncherMapsUpdate? LauncherMaps = null)
 {
-    public bool Any => this.Ui is not null || this.Maps is not null || this.WarMaps is not null;
+    public static AvailableUpdates None { get; } = new(new InstalledUi(InstalledUiKind.None, null), null, null, null);
+
+    public bool AnyForTheGame => this.Ui is not null || this.Maps is not null || this.WarMaps is not null;
+
+    public bool Any => this.AnyForTheGame || this.LauncherMaps is not null;
 
     public string Text
     {
@@ -22,6 +26,14 @@ public sealed record AvailableUpdates(InstalledUi Installed, ReleaseInfo? Ui, Re
             if ((this.Maps ?? this.WarMaps) is { } maps)
             {
                 lines.Add($"New maps are available ({maps.Tag}).");
+            }
+
+            if (this.LauncherMaps is not null)
+            {
+                lines.Add(this.LauncherMaps.WasOverwritten
+                    ? "The Eden launcher shows its own maps again, probably because it was updated. Our maps can be installed again."
+                    : $"New maps for the Eden launcher are available ({this.LauncherMaps.Release.Tag}).");
+                lines.Add("Close the launcher first. Windows asks for permission.");
             }
 
             return string.Join(Environment.NewLine, lines);

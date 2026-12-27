@@ -9,20 +9,21 @@ public sealed class ApplyWarMaps(
     IWarMapStore warMapStore,
     ISettingsRepository settingsRepository)
 {
-    public async Task<ApplyResult> ExecuteAsync(string customPath, ServerKind server, WarMapSet warMaps, CancellationToken ct)
+    public async Task<ApplyResult> ExecuteAsync(string customPath, ServerKind server, WarMapSet warMaps, IProgress<double>? progress, CancellationToken ct)
     {
         try
         {
             var installed = await warMapStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
             if (installed?.SetId != warMaps.Id)
             {
+                progress?.Report(0);
                 var release = await this.FindAsync(warMaps, server, ct).ConfigureAwait(false);
                 if (release is null)
                 {
                     return ApplyResult.Fail($"War maps are not published for {server} yet.");
                 }
 
-                await this.DownloadAsync(customPath, warMaps.Id, release, ct).ConfigureAwait(false);
+                await this.DownloadAsync(customPath, warMaps.Id, release, progress, ct).ConfigureAwait(false);
             }
 
             var existing = await settingsRepository.LoadAsync(customPath, ct).ConfigureAwait(false) ?? UiSettings.Default;
@@ -31,9 +32,10 @@ public sealed class ApplyWarMaps(
 
             return ApplyResult.Ok();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            return ApplyResult.Fail(ex.Message);
+            var problem = InstallProblems.From(ex, customPath);
+            return ApplyResult.Fail($"{problem.What}. {problem.WhatToDo}");
         }
     }
 
@@ -54,16 +56,16 @@ public sealed class ApplyWarMaps(
         var installed = await warMapStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
         if (installed is not null)
         {
-            await this.DownloadAsync(customPath, installed.SetId, release, ct).ConfigureAwait(false);
+            await this.DownloadAsync(customPath, installed.SetId, release, null, ct).ConfigureAwait(false);
         }
     }
 
-    private async Task DownloadAsync(string customPath, string setId, ReleaseInfo release, CancellationToken ct)
+    private async Task DownloadAsync(string customPath, string setId, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
     {
         var downloadPath = archiveStore.CreateDownloadPath(customPath);
         try
         {
-            await releaseSource.DownloadAsync(release.AssetUrl, downloadPath, null, ct).ConfigureAwait(false);
+            await releaseSource.DownloadAsync(release.AssetUrl, downloadPath, progress, ct).ConfigureAwait(false);
             await warMapStore.ApplyAsync(customPath, downloadPath, new InstalledWarMaps(setId, release.Tag), ct).ConfigureAwait(false);
         }
         finally

@@ -19,13 +19,13 @@ public class ApplyWarMapsTests
     [Theory]
     [InlineData(true, ServerKind.Eden, "daoc-ui-maps-warmaps-labels.zip")]
     [InlineData(false, ServerKind.Eden, "daoc-ui-maps-warmaps-nolabels.zip")]
-    [InlineData(false, ServerKind.Blackthorn, "blackthorn-ui-maps-warmaps-nolabels.zip")]
+    [InlineData(false, ServerKind.Blackthorn, "daoc-ui-maps-warmaps-nolabels.zip")]
     public async Task InstallsTheChosenSetAndSavesTheChoice(bool zoneNames, ServerKind server, string assetName)
     {
         this.Publish();
         var warMaps = new WarMapSet(zoneNames);
 
-        var result = await this.CreateUseCase().ExecuteAsync("custom", server, warMaps, CancellationToken.None);
+        var result = await this.CreateUseCase().ExecuteAsync("custom", server, warMaps, null, CancellationToken.None);
 
         Assert.True(result.Success);
         var filter = Assert.Single(this.releaseSource.Filters);
@@ -41,7 +41,7 @@ public class ApplyWarMapsTests
     {
         this.warMapStore.Installed = new InstalledWarMaps("nolabels", "v1.5.0");
 
-        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, new WarMapSet(false), CancellationToken.None);
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, new WarMapSet(false), null, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Empty(this.releaseSource.Downloads);
@@ -51,7 +51,7 @@ public class ApplyWarMapsTests
     [Fact]
     public async Task MissingReleaseFailsAndKeepsTheSavedChoice()
     {
-        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, new WarMapSet(true), CancellationToken.None);
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, new WarMapSet(true), null, CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Contains("Eden", result.Error);

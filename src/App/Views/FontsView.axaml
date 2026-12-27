@@ -55,53 +55,29 @@
                    FontWeight="Bold"
                    Margin="0,12,0,8" />
 
-        <TextBlock Text="Floating bars"
-                   Foreground="{DynamicResource TextSecondaryBrush}"
-                   Margin="0,0,0,6" />
-        <ItemsControl ItemsSource="{Binding WindowOptions.FloatingBarsChoices}"
-                      AutomationProperties.Name="Floating bars">
+        <ItemsControl ItemsSource="{Binding WindowOptions.Options}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="vm:VariantChoiceRowViewModel">
-              <RadioButton Content="{Binding Label}"
-                           GroupName="FloatingBars"
-                           IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                           Margin="0,0,0,4" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Text="The purple target window is only available with round ends."
-                   IsVisible="{Binding WindowOptions.IsRoundPurpleTargetHintVisible}"
-                   FontSize="11"
-                   TextWrapping="Wrap"
-                   Foreground="{DynamicResource TextSecondaryBrush}" />
-
-        <TextBlock Text="Target window"
-                   Foreground="{DynamicResource TextSecondaryBrush}"
-                   Margin="0,12,0,6" />
-        <ItemsControl ItemsSource="{Binding WindowOptions.TargetWindowChoices}"
-                      AutomationProperties.Name="Target window"
-                      Margin="0,0,0,12">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="vm:VariantChoiceRowViewModel">
-              <RadioButton Content="{Binding Label}"
-                           GroupName="TargetWindow"
-                           IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                           Margin="0,0,0,4" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <TextBlock Text="Floating target"
-                   Foreground="{DynamicResource TextSecondaryBrush}"
-                   Margin="0,0,0,6" />
-        <ItemsControl ItemsSource="{Binding WindowOptions.FloatTargetChoices}"
-                      AutomationProperties.Name="Floating target">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="vm:VariantChoiceRowViewModel">
-              <RadioButton Content="{Binding Label}"
-                           GroupName="FloatTarget"
-                           IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                           Margin="0,0,0,4" />
+            <DataTemplate DataType="vm:VariantOptionViewModel">
+              <StackPanel Margin="0,0,0,12">
+                <TextBlock Text="{Binding Label}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           Margin="0,0,0,6" />
+                <ItemsControl ItemsSource="{Binding Choices}"
+                              AutomationProperties.Name="{Binding Label}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:VariantChoiceRowViewModel">
+                      <RadioButton Content="{Binding Label}"
+                                   IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                   Margin="0,0,0,4" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Hint}"
+                           IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

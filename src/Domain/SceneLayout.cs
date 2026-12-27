@@ -7,10 +7,14 @@ public static class SceneLayout
     public const int WIDTH = 1920;
     public const int HEIGHT = 1080;
 
+    private const string NEW_SUMMARY = "new_summary_window";
+
+    private static readonly SceneWindow HudSummary = new(NEW_SUMMARY, 900, 80);
+
     public static IReadOnlyList<SceneWindow> Windows { get; } =
     [
         new SceneWindow("chat", 4, 796, 480, 280),
-        new SceneWindow("new_summary_window", 492, 911),
+        new SceneWindow(NEW_SUMMARY, 492, 911),
         new SceneWindow("float_champ_exp_window", 492, 1005),
         new SceneWindow("float_level_exp_window", 492, 1029),
         new SceneWindow("float_realm_exp_window", 492, 1053),
@@ -23,7 +27,13 @@ public static class SceneLayout
         new SceneWindow("new_group_window", 1572, 660),
         new SceneWindow("custom10_window", 1647, 818),
         new SceneWindow("custom1_window", 1537, 967),
+        new SceneWindow("realmwar_alb", 8, 8),
+        new SceneWindow("realmwar_key", 310, 8),
+        new SceneWindow("performance", 480, 8),
         new SceneWindow("stats_index", 1728, 2),
         new SceneWindow("stats_attributes", 1728, 30),
     ];
+
+    public static IEnumerable<SceneWindow> For(VariantSelection variants) =>
+        Windows.Select(window => window.WindowId == NEW_SUMMARY && variants.NewSummary == VariantTable.HUD_SUMMARY_ID ? HudSummary : window);
 }

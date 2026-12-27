@@ -21,11 +21,6 @@ public sealed class InstallGuard(IFileSystem fileSystem, Func<bool> isGameRunnin
 
     private void EnsureReady(UiInstall install, CancellationToken ct)
     {
-        if (install.Server == ServerKind.Blackthorn)
-        {
-            throw new InstallProblemException(InstallProblem.ServerNotSupported());
-        }
-
         var uiPath = fileSystem.Path.Combine(install.GameRoot, "ui");
         if (!fileSystem.File.Exists(fileSystem.Path.Combine(install.GameRoot, "camelot.exe")) || !fileSystem.Directory.Exists(uiPath))
         {

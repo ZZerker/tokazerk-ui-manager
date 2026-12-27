@@ -45,7 +45,7 @@ public class ForgePreviewRendererTests
 {
     [RealPackageTheory]
     [InlineData("stats_group", FontTier.Small, 10, 14)]
-    [InlineData("chat", FontTier.Large, 12, 16)]
+    [InlineData("custom15_window", FontTier.Large, 12, 16)]
     public async Task RenderAsync_TierChanged_ProducesDifferentPngsWithoutFailures(string windowId, FontTier tier, int firstPx, int secondPx)
     {
         var path = RealPackageLocator.ResolvePath();
@@ -103,16 +103,25 @@ public class ForgePreviewRendererTests
     }
 
     [RealPackageFact]
-    public async Task RenderSceneAsync_PurpleTargetWindow_ChangesPng()
+    public async Task RenderSceneAsync_EveryWindowChoice_LooksDifferentAndSwitchesBack()
     {
         var path = RealPackageLocator.ResolvePath();
-        var purpleFile = Path.Combine(path, "Options", "TargetWindow", "purple", "custom2_window.xml");
-        Assert.True(File.Exists(purpleFile), "The package must contain the purple target window choice");
         using var renderer = new ForgePreviewRenderer();
+        var original = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
 
-        var blue = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
-        var purple = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(TargetWindow: "purple"), CancellationToken.None);
+        foreach (var variant in VariantTable.All)
+        {
+            foreach (var choice in variant.Choices.Where(c => c.Id != VariantChoice.DEFAULT_ID))
+            {
+                var selection = new VariantSelection().With(variant.Kind, choice.Id);
+                var changed = await renderer.RenderSceneAsync(path, FontSettings.Default, selection, CancellationToken.None);
 
-        Assert.NotEqual(blue.PngBytes, purple.PngBytes);
+                Assert.Equal(0, changed.FailureCount);
+                Assert.False(original.PngBytes.AsSpan().SequenceEqual(changed.PngBytes), $"{variant.Label}: {choice.Label} looks like the default");
+            }
+        }
+
+        var restored = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
+        Assert.Equal(original.PngBytes, restored.PngBytes);
     }
 }

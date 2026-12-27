@@ -59,7 +59,7 @@ internal sealed class StubToolConfigStore : IToolConfigStore
 {
     public ToolConfig Stored { get; set; } = ToolConfig.Default;
 
-    public Task<ToolConfig> LoadAsync(CancellationToken ct) => Task.FromResult(this.Stored);
+    public Task<ToolConfig?> LoadAsync(CancellationToken ct) => Task.FromResult<ToolConfig?>(this.Stored);
 
     public Task SaveAsync(ToolConfig config, CancellationToken ct)
     {
