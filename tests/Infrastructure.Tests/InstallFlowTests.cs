@@ -303,6 +303,25 @@ public sealed class InstallFlowTests : IDisposable
         Assert.Equal("nf", File.ReadAllText(this.Custom("realmwar_key.xml")));
     }
 
+    [Fact]
+    public async Task FirstInstallOnBlackthornNeedsConsent()
+    {
+        this.WriteCustom("uimain.xml", "foreign");
+        var before = this.Snapshot();
+        var blackthorn = this.install with { Server = ServerKind.Blackthorn };
+
+        var result = await this.CreateUseCase().ExecuteAsync(blackthorn, Release, false, null, CancellationToken.None);
+
+        Assert.Equal(InstallProblemCode.MadeForEden, result.Problem?.Code);
+        Assert.Empty(this.releases.Downloads);
+        Assert.Equal(before, this.Snapshot());
+
+        result = await this.CreateUseCase().ExecuteAsync(blackthorn with { IsRiskAccepted = true }, Release, false, null, CancellationToken.None);
+
+        Assert.True(result.Success, this.log.Text);
+        Assert.Equal("of", File.ReadAllText(this.Custom("realmwar_alb.xml")));
+    }
+
     private async Task InstallOlderVersionAsync()
     {
         Assert.True((await this.InstallAsync()).Success, this.log.Text);

@@ -17,6 +17,7 @@ public enum InstallProblemCode
     GitCheckout,
     LinkedFolder,
     CannotReadUi,
+    MadeForEden,
     LauncherNotFound,
     LauncherRunning,
     LauncherRightsDeclined,
@@ -77,6 +78,12 @@ public sealed record InstallProblem(InstallProblemCode Code, string What, string
 
     public static InstallProblem CannotReadUi(string folder, string? detail) =>
         new(InstallProblemCode.CannotReadUi, $"The tool cannot read {folder}", "Check that your user may open this folder, then try again.", detail);
+
+    public static InstallProblem MadeForEden() =>
+        new(
+            InstallProblemCode.MadeForEden,
+            "This UI is made for Eden",
+            "You can use it on Blackthorn too, and you get the war map that fits there. But there is no special Blackthorn version: some windows, maps and information may be wrong or missing. If you already use another UI, it is saved as a backup first.");
 
     public static InstallProblem LauncherNotFound() =>
         new(InstallProblemCode.LauncherNotFound, "The Eden launcher was not found", "Install it, or switch off the launcher maps.");

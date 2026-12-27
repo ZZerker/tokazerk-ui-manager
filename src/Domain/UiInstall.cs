@@ -16,4 +16,4 @@ public enum ServerKind
     Unknown,
 }
 
-public sealed record UiInstall(string GameRoot, string CustomPath, InstallSource Source, ServerKind Server);
+public sealed record UiInstall(string GameRoot, string CustomPath, InstallSource Source, ServerKind Server, bool IsRiskAccepted = false);

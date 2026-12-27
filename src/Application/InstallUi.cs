@@ -30,6 +30,12 @@ public sealed class InstallUi(
             await guard.EnsureReadyAsync(install, ct).ConfigureAwait(false);
             var installed = await installedUiReader.ReadAsync(customPath, ct).ConfigureAwait(false);
             log.Write($"Found {installed.Kind} {installed.Version}");
+            var isFirstInstall = installed.Kind is InstalledUiKind.None or InstalledUiKind.GameDefault or InstalledUiKind.Other;
+            if (install is { Server: ServerKind.Blackthorn, IsRiskAccepted: false } && isFirstInstall)
+            {
+                throw new InstallProblemException(InstallProblem.MadeForEden());
+            }
+
             var settings = await this.ReadSettingsAsync(customPath, installed, ct).ConfigureAwait(false);
             settings = settings with { Variants = settings.Variants.For(install.Server) };
 

@@ -21,6 +21,7 @@ public sealed partial class InstallViewModel(
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
+    private readonly HashSet<string> acceptedRisks = [];
     private InstalledUi installedUi = new(InstalledUiKind.None, null);
     private UpdateCheck? updateCheck;
     private CancellationTokenSource? running;
@@ -87,7 +88,7 @@ public sealed partial class InstallViewModel(
     private bool isStepOpenEnded;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanInstallBeta), nameof(CanInstallWithoutMaps), nameof(CanRestartAsAdministrator))]
+    [NotifyPropertyChangedFor(nameof(CanInstallBeta), nameof(CanInstallWithoutMaps), nameof(CanRestartAsAdministrator), nameof(CanAcceptRisk), nameof(CanRetry))]
     private InstallProblem? problem;
 
     [ObservableProperty]
@@ -136,6 +137,10 @@ public sealed partial class InstallViewModel(
     public bool CanInstallBeta => this.Problem?.Code == InstallProblemCode.OnlyBetaRelease;
 
     public bool CanInstallWithoutMaps => this.Problem?.Code == InstallProblemCode.MapsFailed;
+
+    public bool CanAcceptRisk => this.Problem?.Code == InstallProblemCode.MadeForEden;
+
+    public bool CanRetry => !this.CanAcceptRisk;
 
     public bool CanRestartAsAdministrator => this.Problem?.Code == InstallProblemCode.NoWriteAccess && AppRestart.CanElevate;
 
@@ -373,6 +378,18 @@ public sealed partial class InstallViewModel(
     }
 
     [RelayCommand]
+    private Task AcceptRiskAsync()
+    {
+        if (this.SelectedInstall is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        this.acceptedRisks.Add(this.SelectedInstall.GameRoot);
+        return this.RetryAsync();
+    }
+
+    [RelayCommand]
     private async Task RetryAsync()
     {
         switch (this.Problem?.Code)
@@ -398,7 +415,8 @@ public sealed partial class InstallViewModel(
         }
 
         this.lastWork = work;
-        var install = this.SelectedInstall!;
+        var selected = this.SelectedInstall!;
+        var install = selected with { IsRiskAccepted = this.acceptedRisks.Contains(selected.GameRoot) };
         this.Problem = null;
         this.ResultText = "";
         this.IsReplacing = false;
