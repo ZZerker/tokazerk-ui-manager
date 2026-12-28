@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>TokaZerkUIManager</AssemblyName>
     <RootNamespace>TokaZerkUIConfig.App</RootNamespace>
+    <ApplicationIcon>Assets\tokazerk.ico</ApplicationIcon>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

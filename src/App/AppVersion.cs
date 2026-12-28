@@ -1,5 +1,6 @@
 using System.Reflection;
 using TokaZerkUIConfig.Domain;
+using TokaZerkUIConfig.Infrastructure;
 
 namespace TokaZerkUIConfig.App;
 
@@ -11,7 +12,8 @@ internal static class AppVersion
 
     public static SemVer Current { get; } = SemVer.TryParse(Display, out var version) ? version : FromAssembly();
 
-    public static string Rid => System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier;
+    public static string Rid =>
+        System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier + (ProgramFile.IsAppImage ? ReleaseRepositories.APP_IMAGE_SUFFIX : "");
 
     private static SemVer FromAssembly()
     {

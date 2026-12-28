@@ -72,6 +72,14 @@ jobs:
           sudo apt-get install -y xvfb libx11-6 libice6 libsm6 libfontconfig1
           bash .github/smoke-start.sh TokaZerkUIManager-linux-x64
 
+      - name: Build the AppImage
+        run: bash .github/appimage/build.sh TokaZerkUIManager-linux-x64 TokaZerkUIManager-linux-x64.AppImage
+
+      - name: Start the AppImage
+        run: |
+          sudo apt-get install -y fuse3
+          bash .github/smoke-start.sh TokaZerkUIManager-linux-x64.AppImage
+
       - name: Keep binaries
         uses: actions/upload-artifact@v4
         with:
@@ -79,6 +87,7 @@ jobs:
           path: |
             TokaZerkUIManager-win-x64.exe
             TokaZerkUIManager-linux-x64
+            TokaZerkUIManager-linux-x64.AppImage
 
   release:
     name: Publish Release
@@ -102,3 +111,4 @@ jobs:
           files: |
             TokaZerkUIManager-win-x64.exe
             TokaZerkUIManager-linux-x64
+            TokaZerkUIManager-linux-x64.AppImage

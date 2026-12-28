@@ -5,6 +5,7 @@
         xmlns:views="using:TokaZerkUIConfig.App.Views"
         x:Class="TokaZerkUIConfig.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
+        Icon="avares://TokaZerkUIManager/Assets/tokazerk.ico"
         Title="{Binding WindowTitle}"
         Width="1280"
         Height="800"
