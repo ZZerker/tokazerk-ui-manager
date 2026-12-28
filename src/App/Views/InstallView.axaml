@@ -173,6 +173,13 @@
         <Button Content="Update the tool" Command="{Binding UpdateToolCommand}" IsVisible="{Binding IsToolUpdateAvailable}" />
       </StackPanel>
 
+      <Image Source="avares://TokaZerkUIManager/Assets/logo/tokazerk-banner.png"
+             MaxHeight="152"
+             HorizontalAlignment="Left"
+             RenderOptions.BitmapInterpolationMode="HighQuality"
+             AutomationProperties.Name="TokaZerk"
+             Margin="0,24,0,0" />
+
     </StackPanel>
     </Grid>
   </ScrollViewer>
