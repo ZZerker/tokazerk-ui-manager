@@ -38,10 +38,9 @@ public sealed partial class FontsViewModel : SectionViewModel
 
         this.Tiers =
         [
-            new FontTierRowViewModel(FontTier.Small, "Small", this.OnRowChanged),
+            new FontTierRowViewModel(FontTier.Small, "Small, chat", this.OnRowChanged),
             new FontTierRowViewModel(FontTier.Medium, "Medium", this.OnRowChanged),
-            new FontTierRowViewModel(FontTier.Large, "Large", this.OnRowChanged),
-            new FontTierRowViewModel(FontTier.ChatSmall, "Chat", this.OnRowChanged)
+            new FontTierRowViewModel(FontTier.Large, "Large", this.OnRowChanged)
         ];
     }
 
