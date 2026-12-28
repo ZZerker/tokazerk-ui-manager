@@ -12,6 +12,8 @@
         MinWidth="720"
         MinHeight="480"
         CanResize="True"
+        WindowState="Maximized"
+        Padding="{Binding $self.OffScreenMargin}"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource GroundBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
