@@ -183,6 +183,38 @@
 
     <Border Grid.Row="1"
             Grid.RowSpan="2"
+            Background="#C0101010"
+            KeyboardNavigation.TabNavigation="Cycle"
+            IsVisible="{Binding ApplyProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Background="{StaticResource RailSurfaceBrush}"
+              BorderBrush="#E06C6C"
+              BorderThickness="1"
+              CornerRadius="4"
+              Padding="28,24"
+              Width="480"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Not everything was applied" Foreground="#E06C6C" FontSize="20" FontWeight="Bold" />
+          <ScrollViewer MaxHeight="240">
+            <TextBlock Text="{Binding ApplyProblem}" TextWrapping="Wrap" LineHeight="22" />
+          </ScrollViewer>
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+            <Button Content="Try again"
+                    Command="{Binding RetryApplyCommand}"
+                    BorderBrush="{StaticResource AccentBrush}"
+                    Foreground="{StaticResource AccentBrush}"
+                    FontWeight="Bold"
+                    FontSize="16"
+                    Padding="24,10" />
+            <Button Content="Close" Command="{Binding CloseApplyProblemCommand}" Padding="16,10" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border Grid.Row="1"
+            Grid.RowSpan="2"
             Background="#E0101010"
             KeyboardNavigation.TabNavigation="Cycle"
             IsVisible="{Binding IsDownloadingMaps}">

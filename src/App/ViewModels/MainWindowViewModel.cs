@@ -55,6 +55,9 @@ public partial class MainWindowViewModel(
     private AvailableUpdates? updates;
 
     [ObservableProperty]
+    private string? applyProblem;
+
+    [ObservableProperty]
     private bool isDownloadingMaps;
 
     [ObservableProperty]
@@ -130,12 +133,26 @@ public partial class MainWindowViewModel(
     private async Task UpdateLauncherMapsAsync(CancellationToken ct)
     {
         var result = await this.ApplyLauncherMapsAsync(useOurMaps: true, ct);
-        this.StatusText = result.Success ? "Our maps are installed in the Eden launcher." : $"{result.Error}";
+        this.StatusText = result.Success ? "Our maps are installed in the Eden launcher." : "The launcher maps were not installed.";
         if (!result.Success)
         {
             maps.Error = result.Error;
             this.Selected = maps;
             this.HasUnsavedChanges = maps.IsEnabled;
+            this.ApplyProblem = result.Error;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseApplyProblem() => this.ApplyProblem = null;
+
+    [RelayCommand]
+    private async Task RetryApplyAsync()
+    {
+        this.ApplyProblem = null;
+        if (this.CanApply())
+        {
+            await this.ApplyAsync();
         }
     }
 
@@ -217,9 +234,12 @@ public partial class MainWindowViewModel(
         windows.Error = windowError.Length == 0 ? null : windowError;
 
         ApplyResult[] results = [fontResult, .. windowResults, mapResult, warMapResult, launcherResult];
-        var failed = results.FirstOrDefault(result => !result.Success);
-        this.HasUnsavedChanges = appliedSelectionRevision != this.selectionRevision || failed is not null;
-        this.StatusText = failed is null ? "Your changes are applied. Restart the game if it is open." : $"Not everything was applied: {failed.Error}";
+        var isFailed = results.Any(result => !result.Success);
+        this.HasUnsavedChanges = appliedSelectionRevision != this.selectionRevision || isFailed;
+        this.StatusText = isFailed ? "Not everything was applied." : "Your changes are applied. Restart the game if it is open.";
+        this.ApplyProblem = isFailed
+            ? string.Join(Environment.NewLine, results.Where(result => !result.Success).Select(result => result.Error ?? "Something could not be applied.").Distinct())
+            : null;
     }
 
     private async Task<(ApplyResult Maps, ApplyResult WarMaps)> ApplyMapsAsync(string customPath, MapPack mapPack, WarMapSet warMaps, CancellationToken ct)
