@@ -12,7 +12,7 @@ public static class SceneLayout
     private const string NEW_SUMMARY = "new_summary_window";
     private const int OLD_FRONTIERS_EXTRA_WIDTH = 36;
 
-    private static readonly SceneWindow HudSummary = new(NEW_SUMMARY, 900, 80);
+    private static readonly SceneWindow HudSummary = new(NEW_SUMMARY, 728, 525);
 
     public static IReadOnlyList<SceneWindow> Windows { get; } =
     [
@@ -25,7 +25,6 @@ public static class SceneLayout
         new SceneWindow("custom6_window", 704, 924),
         new SceneWindow("summary", 704, 996),
         new SceneWindow("custom2_window", 850, 820),
-        new SceneWindow("float_target_window", 728, 525),
         new SceneWindow("custom7_window", 1000, 974),
         new SceneWindow("new_group_window", 1572, 660),
         new SceneWindow("custom10_window", 1647, 818),
