@@ -14,10 +14,13 @@ internal static class AppRestart
         && !Environment.IsPrivilegedProcess
         && Path.GetFileNameWithoutExtension(Environment.ProcessPath)?.StartsWith(EXECUTABLE_NAME, StringComparison.OrdinalIgnoreCase) == true;
 
-    // A development build has its dll next to the exe. Without the restart check a wrong version number would update forever.
+    // Started from the debugger the running program is dotnet.exe, which an update would replace.
+    public static bool IsDevelopmentBuild { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, EXECUTABLE_NAME + ".dll"));
+
+    // Without the restart check a wrong version number would update forever.
     public static bool CanUpdateItself =>
-        !File.Exists(Path.Combine(AppContext.BaseDirectory, EXECUTABLE_NAME + ".dll"))
-        && !Environment.GetCommandLineArgs().Contains(ISelfUpdater.RESTART_ARGUMENT);
+        !IsDevelopmentBuild
+        &&!Environment.GetCommandLineArgs().Contains(ISelfUpdater.RESTART_ARGUMENT);
 
     public static bool TryElevate()
     {

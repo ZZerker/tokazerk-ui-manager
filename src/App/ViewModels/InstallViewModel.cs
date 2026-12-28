@@ -111,7 +111,10 @@ public sealed partial class InstallViewModel(
     private string? configError;
 
     [ObservableProperty]
-    private string toolText = $"TokaZerk UI Manager {AppVersion.Display}";
+    private string toolUpdateText = "";
+
+    [ObservableProperty]
+    private string? toolUpdateError;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UpdateToolCommand))]
@@ -122,6 +125,10 @@ public sealed partial class InstallViewModel(
 
     [ObservableProperty]
     private double toolProgress;
+
+    public string ToolText { get; } = $"TokaZerk UI Manager {AppVersion.Display}";
+
+    public bool IsDevelopmentBuild => AppRestart.IsDevelopmentBuild;
 
     public bool HasNoInstall => this.SelectedInstall is null;
 
@@ -241,9 +248,9 @@ public sealed partial class InstallViewModel(
     {
         this.updateCheck = check;
         this.IsToolUpdateAvailable = check?.ToolUpdateAvailable == true;
-        this.ToolText = this.IsToolUpdateAvailable
-            ? $"TokaZerk UI Manager {AppVersion.Display}, version {check!.ToolRelease!.Version} is available"
-            : $"TokaZerk UI Manager {AppVersion.Display}";
+        this.ToolUpdateText = this.IsToolUpdateAvailable
+            ? $"TokaZerk UI Manager {check!.ToolRelease!.Version} is available, you have {AppVersion.Display}"
+            : "";
         this.AvailableText = check switch
         {
             null => $"Unknown: {failure}",
@@ -520,7 +527,7 @@ public sealed partial class InstallViewModel(
     [RelayCommand]
     private void RestartAsAdministrator() => AppRestart.TryElevate();
 
-    private bool CanUpdateTool() => this.IsToolUpdateAvailable && !this.IsInstalling;
+    private bool CanUpdateTool() => this.IsToolUpdateAvailable && !this.IsInstalling && !this.IsDevelopmentBuild;
 
     [RelayCommand(CanExecute = nameof(CanUpdateTool))]
     private async Task UpdateToolAsync()
@@ -528,6 +535,7 @@ public sealed partial class InstallViewModel(
         var release = this.updateCheck!.ToolRelease!;
         log.Write($"Update the tool from {AppVersion.Display} to {release.Tag}");
         this.ToolProgress = 0;
+        this.ToolUpdateError = null;
         this.IsUpdatingTool = true;
         var result = await updateSelf.ExecuteAsync(release, new Progress<double>(value => this.ToolProgress = value), CancellationToken.None);
         if (result.Success)
@@ -538,6 +546,6 @@ public sealed partial class InstallViewModel(
 
         this.IsUpdatingTool = false;
         log.Write($"Tool update failed: {result.Error}");
-        this.ToolText = $"The tool could not be updated: {result.Error}";
+        this.ToolUpdateError = $"The update failed: {result.Error}";
     }
 }

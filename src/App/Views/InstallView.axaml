@@ -45,6 +45,34 @@
     </Grid.ColumnDefinitions>
     <StackPanel Margin="24,16,24,24">
 
+      <Border IsVisible="{Binding IsToolUpdateAvailable}"
+              BorderBrush="{StaticResource AccentBrush}"
+              BorderThickness="1"
+              CornerRadius="2"
+              Padding="16,12"
+              Margin="0,0,0,24">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="0" Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ToolUpdateText}" FontWeight="Bold" TextWrapping="Wrap" />
+            <TextBlock Text="This is a development build, it does not update itself."
+                       IsVisible="{Binding IsDevelopmentBuild}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ToolUpdateError}"
+                       IsVisible="{Binding ToolUpdateError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Foreground="#E06C6C"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="1"
+                  Classes="primary"
+                  Content="Update now"
+                  Command="{Binding UpdateToolCommand}"
+                  IsVisible="{Binding !IsDevelopmentBuild}"
+                  VerticalAlignment="Center"
+                  Margin="16,0,0,0" />
+        </Grid>
+      </Border>
+
       <TextBlock Classes="heading" Text="Game folder" Margin="0,0,0,8" />
       <Grid ColumnDefinitions="*,Auto" MinWidth="560">
         <ComboBox Grid.Column="0"
@@ -168,10 +196,7 @@
       </StackPanel>
 
       <TextBlock Classes="heading" Text="This tool" />
-      <StackPanel Orientation="Horizontal" Spacing="12">
-        <TextBlock Text="{Binding ToolText}" VerticalAlignment="Center" />
-        <Button Content="Update the tool" Command="{Binding UpdateToolCommand}" IsVisible="{Binding IsToolUpdateAvailable}" />
-      </StackPanel>
+      <TextBlock Text="{Binding ToolText}" />
 
       <Image Source="avares://TokaZerkUIManager/Assets/logo/tokazerk-banner.png"
              MaxHeight="152"
