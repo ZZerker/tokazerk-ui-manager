@@ -6,9 +6,16 @@ namespace TokaZerkUIConfig.App.Views;
 
 public partial class MainWindow : Window
 {
+    private const string DISCORD_INVITE = "https://discord.gg/mYCueffjY";
+
     public MainWindow()
     {
         this.InitializeComponent();
+    }
+
+    private async void OnDiscordClick(object? sender, RoutedEventArgs e)
+    {
+        await this.Launcher.LaunchUriAsync(new Uri(DISCORD_INVITE));
     }
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
