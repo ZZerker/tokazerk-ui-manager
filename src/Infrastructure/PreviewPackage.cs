@@ -9,6 +9,8 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 internal static class PreviewPackage
 {
+    private const string HALF_TYPED_MESSAGE = "GUILD: anyone up for a group at the mile ga|";
+
     private static readonly IReadOnlyList<string> SkippedFolders = [MapsFolder.NAME, "Options", "tokazerk_config"];
 
     private static readonly IReadOnlyList<string> InterfaceFolders = ["atlantis", "isles", MapsFolder.NAME];
@@ -35,6 +37,8 @@ internal static class PreviewPackage
             context.Textures.Load(path)?.SetImmutable();
         }
 
+        var typed = new Dictionary<string, string> { ["chat_entry"] = HALF_TYPED_MESSAGE };
+        context.Reference = context.Reference.With(typed, null, typed);
         return context;
     }
 

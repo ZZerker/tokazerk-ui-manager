@@ -47,6 +47,8 @@ public sealed partial class GameViewControl
     /// <summary>The text in the chat's line, null while it is closed.</summary>
     private string? typed;
 
+    private bool hasTyped;
+
     /// <summary>The chat the buttons and the keyboard belong to.</summary>
     private GameWindowStack.Entry? Chat => this.model.Stack.Entries.FirstOrDefault(e => IsChat(e) && e.Input);
 
@@ -67,9 +69,9 @@ public sealed partial class GameViewControl
             ["window_alpha_value"] = look.WindowAlpha.ToString(),
             ["font_alpha_value"] = look.FontAlpha.ToString(),
         };
-        if (this.typed is not null && entry == Chat)
+        if (this.hasTyped && entry == Chat)
         {
-            texts["chat_entry"] = $"{Channel(entry).Label}: {this.typed}|";
+            texts["chat_entry"] = this.typed is null ? "" : $"{Channel(entry).Label}: {this.typed}|";
         }
 
         if (entry.Info is { } info && this.ctx.Reference.Infos.TryGetValue(info, out var answer))
@@ -86,6 +88,7 @@ public sealed partial class GameViewControl
     private void Type(string? text)
     {
         this.typed = text;
+        this.hasTyped = true;
         Refill();
     }
 
