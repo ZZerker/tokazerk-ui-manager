@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="src/App/Assets/logo/tokazerk-banner-transparent.png" alt="TokaZerk UI Manager" width="600">
+</p>
+
 # TokaZerk UI Manager
 
 Installs, updates and configures the [TokaZerk UI](https://github.com/tokajer/TokaZerkUI) for Dark Age of Camelot. One file, nothing to install, for Windows and Linux.
