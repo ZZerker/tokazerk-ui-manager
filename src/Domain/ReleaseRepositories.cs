@@ -10,11 +10,8 @@ public static class ReleaseRepositories
     public const string MAPS_REPO = "daoc-ui-maps";
     public const string EDEN_MAPS_PREFIX = "daoc-ui-maps";
     public const string BLACKTHORN_MAPS_PREFIX = "blackthorn-ui-maps";
- main
     public const string APP_IMAGE_SUFFIX = "-appimage";
-
     public const string LAUNCHER_MAPS_ASSET = "daoc-ui-maps-launcher-maps.zip";
- main
 
     public static bool IsUiAsset(string name) =>
         name.StartsWith("TokaZerkUI-nomaps-v", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
