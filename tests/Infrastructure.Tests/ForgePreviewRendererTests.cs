@@ -91,6 +91,20 @@ public class ForgePreviewRendererTests
         });
     }
 
+    [RealPackageTheory]
+    [InlineData("chat", FontTier.Small, FontTier.Large)]
+    [InlineData("performance", FontTier.Small)]
+    [InlineData("custom2_window", FontTier.Large)]
+    public async Task RenderSceneAsync_ReportsTheFontsOfAWindow(string windowId, params FontTier[] expected)
+    {
+        var path = RealPackageLocator.ResolvePath();
+        using var renderer = new ForgePreviewRenderer();
+
+        var scene = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
+
+        Assert.Equal(expected, scene.Windows.Single(window => window.WindowId == windowId).Fonts);
+    }
+
     [RealPackageFact]
     public async Task RenderSceneAsync_FontTierChanged_ProducesDifferentPng()
     {

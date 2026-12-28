@@ -1,6 +1,6 @@
 namespace TokaZerkUIConfig.Domain;
 
-public sealed record SceneWindowBounds(string WindowId, int X, int Y, int Width, int Height);
+public sealed record SceneWindowBounds(string WindowId, int X, int Y, int Width, int Height, IReadOnlyList<FontTier> Fonts);
 
 public sealed record ScenePreview(
     byte[] PngBytes,

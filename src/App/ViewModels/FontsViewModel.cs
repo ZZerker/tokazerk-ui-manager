@@ -64,6 +64,9 @@ public sealed partial class FontsViewModel : SectionViewModel
     private Bitmap? scene;
 
     [ObservableProperty]
+    private IReadOnlyList<WindowFontLabel> fontLabels = [];
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsZoomed))]
     private string? zoomedWindowId;
 
@@ -265,6 +268,7 @@ public sealed partial class FontsViewModel : SectionViewModel
             }
 
             this.sceneBounds = sceneResult.Windows;
+            this.FontLabels = WindowFontLabel.For(sceneResult.Windows, fonts);
             var oldScene = this.Scene;
             this.Scene = ToBitmap(sceneResult.PngBytes);
             oldScene?.Dispose();

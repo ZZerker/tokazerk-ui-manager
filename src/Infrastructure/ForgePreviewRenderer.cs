@@ -85,7 +85,8 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 
                         using var rendered = RenderPlacedWindow(context, window, placed);
                         canvas.DrawBitmap(rendered.Bitmap, placed.X, placed.Y);
-                        bounds.Add(new SceneWindowBounds(placed.WindowId, placed.X, placed.Y, rendered.Bitmap.Width, rendered.Bitmap.Height));
+                        var usedFonts = WindowFonts.Find(context.Package, window.Node);
+                        bounds.Add(new SceneWindowBounds(placed.WindowId, placed.X, placed.Y, rendered.Bitmap.Width, rendered.Bitmap.Height, usedFonts));
                         failures += rendered.Failures.Count;
                     }
 
