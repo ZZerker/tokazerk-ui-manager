@@ -1,3 +1,4 @@
+using SkiaSharp;
 using TokaZerkUIConfig.Domain;
 using TokaZerkUIConfig.Domain.Ports;
 using TokaZerkUIConfig.Infrastructure;
@@ -45,7 +46,7 @@ public class ForgePreviewRendererTests
 {
     [RealPackageTheory]
     [InlineData("stats_group", FontTier.Small, 10, 14)]
-    [InlineData("chat", FontTier.Large, 12, 16)]
+    [InlineData("custom15_window", FontTier.Large, 12, 16)]
     public async Task RenderAsync_TierChanged_ProducesDifferentPngsWithoutFailures(string windowId, FontTier tier, int firstPx, int secondPx)
     {
         var path = RealPackageLocator.ResolvePath();
@@ -102,17 +103,50 @@ public class ForgePreviewRendererTests
         Assert.NotEqual(first.PngBytes, second.PngBytes);
     }
 
-    [RealPackageFact]
-    public async Task RenderSceneAsync_PurpleTargetWindow_ChangesPng()
+    [RealPackageTheory]
+    [InlineData(VariantChoice.DEFAULT_ID)]
+    [InlineData(VariantTable.OLD_FRONTIERS_ID)]
+    public async Task RenderSceneAsync_PointerChanged_ShowsThePlayerOnTheWarMap(string warMap)
     {
         var path = RealPackageLocator.ResolvePath();
-        var purpleFile = Path.Combine(path, "Options", "TargetWindow", "purple", "custom2_window.xml");
-        Assert.True(File.Exists(purpleFile), "The package must contain the purple target window choice");
         using var renderer = new ForgePreviewRenderer();
+        var selection = new VariantSelection().With(VariantKind.WarMap, warMap);
 
-        var blue = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
-        var purple = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(TargetWindow: "purple"), CancellationToken.None);
+        var pink = await renderer.RenderSceneAsync(path, FontSettings.Default, selection, CancellationToken.None);
+        var red = await renderer.RenderSceneAsync(path, FontSettings.Default, selection.With(VariantKind.MapPointer, VariantTable.RED_POINTER_ID), CancellationToken.None);
 
-        Assert.NotEqual(blue.PngBytes, purple.PngBytes);
+        var placed = SceneLayout.Windows.Single(window => window.Player is not null);
+        Assert.NotEqual(PlayerPixels(pink, placed), PlayerPixels(red, placed));
+    }
+
+    private static SKColor[] PlayerPixels(ScenePreview scene, SceneWindow placed)
+    {
+        using var picture = SKBitmap.Decode(scene.PngBytes);
+        var left = placed.X + placed.Player!.X;
+        var top = placed.Y + placed.Player.Y;
+        return Enumerable.Range(0, 19 * 19).Select(i => picture.GetPixel(left + i % 19, top + i / 19)).ToArray();
+    }
+
+    [RealPackageFact]
+    public async Task RenderSceneAsync_EveryWindowChoice_LooksDifferentAndSwitchesBack()
+    {
+        var path = RealPackageLocator.ResolvePath();
+        using var renderer = new ForgePreviewRenderer();
+        var original = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
+
+        foreach (var variant in VariantTable.All)
+        {
+            foreach (var choice in variant.Choices.Where(c => c.Id != VariantChoice.DEFAULT_ID))
+            {
+                var selection = new VariantSelection().With(variant.Kind, choice.Id);
+                var changed = await renderer.RenderSceneAsync(path, FontSettings.Default, selection, CancellationToken.None);
+
+                Assert.Equal(0, changed.FailureCount);
+                Assert.False(original.PngBytes.AsSpan().SequenceEqual(changed.PngBytes), $"{variant.Label}: {choice.Label} looks like the default");
+            }
+        }
+
+        var restored = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
+        Assert.Equal(original.PngBytes, restored.PngBytes);
     }
 }

@@ -19,7 +19,7 @@ public sealed class ResetAll(IFontDefinitionStore fontDefinitionStore, IVariantS
             await settingsRepository.SaveAsync(customPath, UiSettings.Default, ct).ConfigureAwait(false);
 
             var mapResult = await applyMapPack.ExecuteAsync(customPath, server, MapPack.Default, progress, ct).ConfigureAwait(false);
-            var warMapResult = await applyWarMaps.ExecuteAsync(customPath, server, new WarMapSet(UiSettings.Default.Variants.WarMapZoneNames), ct).ConfigureAwait(false);
+            var warMapResult = await applyWarMaps.ExecuteAsync(customPath, server, new WarMapSet(UiSettings.Default.Variants.WarMapZoneNames), null, ct).ConfigureAwait(false);
             return mapResult.Success ? warMapResult : mapResult;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -70,6 +70,18 @@
       <TextBlock Classes="note"
                  Text="Your game was not found automatically. Choose the folder that contains camelot.exe."
                  IsVisible="{Binding HasNoInstall}" />
+      <Border IsVisible="{Binding IsBlackthorn}"
+              BorderBrush="#E0B45C"
+              BorderThickness="1"
+              CornerRadius="2"
+              Padding="16,12"
+              Margin="0,12,0,0">
+        <StackPanel Spacing="6">
+          <TextBlock Text="This UI is made for Eden" Foreground="#E0B45C" FontWeight="Bold" />
+          <TextBlock Text="You can use it on Blackthorn too, and you get the maps and the war map that fit there. But there is no special Blackthorn version: some windows and information may be wrong or missing."
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
 
       <TextBlock Classes="heading" Text="TokaZerk UI" />
       <StackPanel Orientation="Horizontal">
@@ -119,7 +131,8 @@
           <TextBlock Text="{Binding Problem.WhatToDo}" TextWrapping="Wrap" />
           <TextBlock Text="Nothing was changed in your game." Foreground="{DynamicResource TextSecondaryBrush}" />
           <WrapPanel Margin="0,6,0,0">
-            <Button Content="Try again" Command="{Binding RetryCommand}" Margin="0,0,8,0" />
+            <Button Content="Try again" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" Margin="0,0,8,0" />
+            <Button Content="I understand, install anyway" Command="{Binding AcceptRiskCommand}" IsVisible="{Binding CanAcceptRisk}" Margin="0,0,8,0" />
             <Button Content="Install the beta" Command="{Binding InstallBetaCommand}" IsVisible="{Binding CanInstallBeta}" Margin="0,0,8,0" />
             <Button Content="Install without new maps" Command="{Binding InstallWithoutMapsCommand}" IsVisible="{Binding CanInstallWithoutMaps}" Margin="0,0,8,0" />
             <Button Content="Restart as administrator" Command="{Binding RestartAsAdministratorCommand}" IsVisible="{Binding CanRestartAsAdministrator}" Margin="0,0,8,0" />

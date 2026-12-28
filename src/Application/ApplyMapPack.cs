@@ -35,15 +35,17 @@ public sealed class ApplyMapPack(
             return null;
         }
 
-        var newest = await this.FindAsync(pack, server, ct).ConfigureAwait(false);
+        var newest = await this.FindAsync(pack.For(server), server, ct).ConfigureAwait(false);
         return newest?.Tag == installed.Tag ? null : newest;
     }
 
     internal async Task ApplyAsync(string customPath, ServerKind server, MapPack pack, IProgress<double>? progress, CancellationToken ct)
     {
+        pack = pack.For(server);
         var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
-        if (installed?.PackId != pack.Id)
+        if (installed?.PackId != pack.Id || !installed.IsFor(server))
         {
+            progress?.Report(0);
             var release = await this.FindAsync(pack, server, ct).ConfigureAwait(false)
                 ?? throw new InstallProblemException(new InstallProblem(InstallProblemCode.NoRelease, $"The map pack {pack.Id} is not published for {server} yet", "Choose another map size."));
             await this.DownloadAsync(customPath, pack.Id, release, progress, ct).ConfigureAwait(false);
@@ -53,12 +55,12 @@ public sealed class ApplyMapPack(
         await settingsRepository.SaveAsync(customPath, existing with { Variants = existing.Variants with { MapSize = pack.Id } }, ct).ConfigureAwait(false);
     }
 
-    internal async Task UpdateAsync(string customPath, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
+    internal async Task UpdateAsync(string customPath, ServerKind server, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
     {
         var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
-        if (installed is not null)
+        if (installed is not null && MapPack.TryParse(installed.PackId, out var pack))
         {
-            await this.DownloadAsync(customPath, installed.PackId, release, progress, ct).ConfigureAwait(false);
+            await this.DownloadAsync(customPath, pack.For(server).Id, release, progress, ct).ConfigureAwait(false);
         }
     }
 

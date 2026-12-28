@@ -28,7 +28,7 @@ public sealed partial class FontsViewModel : SectionViewModel
         this.previewRenderer = previewRenderer;
         this.WindowOptions = windowOptions;
         this.IsEnabled = false;
-        windowOptions.SelectionChanged += (_, _) => this.RequestRender();
+        windowOptions.SelectionChanged += (_, _) => this.RefreshPreview();
 
         if (AssetLoader.Exists(SceneBackgroundUri))
         {
@@ -53,16 +53,13 @@ public sealed partial class FontsViewModel : SectionViewModel
 
     public event EventHandler? SelectionChanged;
 
+    public event EventHandler? PreviewChanged;
+
     public int SceneWidth => SceneLayout.WIDTH;
 
     public int SceneHeight => SceneLayout.HEIGHT;
 
     public Bitmap? SceneBackground { get; }
-
-    public VariantSelection Variants => new(
-        TargetWindow: this.WindowOptions.SelectedTargetWindowId,
-        FloatTarget: this.WindowOptions.SelectedFloatTargetId,
-        FloatingBars: this.WindowOptions.SelectedFloatingBarsId);
 
     [ObservableProperty]
     private Bitmap? scene;
@@ -141,7 +138,7 @@ public sealed partial class FontsViewModel : SectionViewModel
         var loadError = string.Join(Environment.NewLine, loadErrors.Where(error => error is not null));
         this.loadError = loadError.Length == 0 ? null : loadError;
         this.Validate();
-        this.RequestRender();
+        this.RefreshPreview();
     }
 
     [RelayCommand]
@@ -171,8 +168,14 @@ public sealed partial class FontsViewModel : SectionViewModel
         }
 
         this.Validate();
-        this.RequestRender();
+        this.RefreshPreview();
         this.SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RefreshPreview()
+    {
+        this.RequestRender();
+        this.PreviewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void SetApplyError(string? message)
@@ -247,7 +250,7 @@ public sealed partial class FontsViewModel : SectionViewModel
             this.IsRendering = true;
 
             var fonts = this.Current;
-            var variants = this.Variants;
+            var variants = this.WindowOptions.Selection;
             var zoomId = this.ZoomedWindowId;
 
             var sceneResult = await this.previewRenderer.RenderSceneAsync(this.CustomPath, fonts, variants, ct);

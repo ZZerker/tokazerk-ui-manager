@@ -23,5 +23,8 @@ public static class PreviewWindows
         new PreviewWindow("Attributes", "stats_attributes"),
         new PreviewWindow("Character tabs", "stats_index"),
         new PreviewWindow("Quest journal", "new_quest_journal"),
+        new PreviewWindow("War map", "realmwar_alb"),
+        new PreviewWindow("War map symbols", "realmwar_key"),
+        new PreviewWindow("Performance meter", "performance"),
     ];
 }

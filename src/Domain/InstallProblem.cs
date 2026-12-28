@@ -14,10 +14,14 @@ public enum InstallProblemCode
     DamagedDownload,
     MapsFailed,
     NotAGameFolder,
-    ServerNotSupported,
     GitCheckout,
     LinkedFolder,
     CannotReadUi,
+    MadeForEden,
+    LauncherNotFound,
+    LauncherRunning,
+    LauncherRightsDeclined,
+    LauncherOriginalsMissing,
     Unknown,
 }
 
@@ -66,9 +70,6 @@ public sealed record InstallProblem(InstallProblemCode Code, string What, string
     public static InstallProblem NotAGameFolder() =>
         new(InstallProblemCode.NotAGameFolder, "This is not a Dark Age of Camelot folder", "Choose the folder that contains camelot.exe and a ui folder.");
 
-    public static InstallProblem ServerNotSupported() =>
-        new(InstallProblemCode.ServerNotSupported, "This is a Blackthorn installation", "Only Eden is supported at the moment. Choose your Eden folder.");
-
     public static InstallProblem GitCheckout(string folder) =>
         new(InstallProblemCode.GitCheckout, $"{folder} is a git checkout", "The tool does not replace it, because uncommitted work would be lost. Update it with git, or move it away.");
 
@@ -77,6 +78,24 @@ public sealed record InstallProblem(InstallProblemCode Code, string What, string
 
     public static InstallProblem CannotReadUi(string folder, string? detail) =>
         new(InstallProblemCode.CannotReadUi, $"The tool cannot read {folder}", "Check that your user may open this folder, then try again.", detail);
+
+    public static InstallProblem MadeForEden() =>
+        new(
+            InstallProblemCode.MadeForEden,
+            "This UI is made for Eden",
+            "You can use it on Blackthorn too, and you get the maps and the war map that fit there. But there is no special Blackthorn version: some windows and information may be wrong or missing. If you already use another UI, it is saved as a backup first.");
+
+    public static InstallProblem LauncherNotFound() =>
+        new(InstallProblemCode.LauncherNotFound, "The Eden launcher was not found", "Install it, or switch off the launcher maps.");
+
+    public static InstallProblem LauncherRunning() =>
+        new(InstallProblemCode.LauncherRunning, "The Eden launcher is running", "Close it, also next to the clock in the taskbar, and try again.");
+
+    public static InstallProblem LauncherRightsDeclined() =>
+        new(InstallProblemCode.LauncherRightsDeclined, "The launcher maps were not changed", "Windows needs your permission for that. Try again and choose Yes.");
+
+    public static InstallProblem LauncherOriginalsMissing() =>
+        new(InstallProblemCode.LauncherOriginalsMissing, "Not all original launcher maps could be restored", "Install the Eden launcher again to get them back.");
 
     public static InstallProblem Unknown(string? detail) =>
         new(InstallProblemCode.Unknown, "Something unexpected went wrong", "Try again. If it stays, send us the copied details.", detail);

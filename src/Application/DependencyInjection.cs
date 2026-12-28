@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddTransient<ApplyVariant>();
         services.AddTransient<ApplyMapPack>();
         services.AddTransient<ApplyWarMaps>();
+        services.AddTransient<ApplyLauncherMaps>();
         services.AddTransient<ResetAll>();
         services.AddTransient<CheckForUpdates>();
         services.AddTransient<FindUpdates>();

@@ -77,6 +77,78 @@ public class FileVariantStoreTests
         Assert.All(FloatingBars.TargetFiles, file => Assert.Equal($"old {file}", ReadText(fileSystem, $"custom/{file}")));
     }
 
+    [Theory]
+    [InlineData(VariantTable.COMPACT_SUMMARY_ID, "compact", "compact-square")]
+    [InlineData(VariantChoice.DEFAULT_ID, "round", "square")]
+    public async Task Summary_FollowsTheBars_AndTheRoundOriginalComesBack(string choiceId, string expectedRound, string expectedSquare)
+    {
+        var fileSystem = new MockFileSystem();
+        fileSystem.AddFile("custom/summary.xml", new MockFileData("round"));
+        fileSystem.AddFile("custom/Options/FloatingBars/square/summary.xml", new MockFileData("square"));
+        fileSystem.AddFile("custom/Options/Summary/Compact/summary.xml", new MockFileData("compact"));
+        fileSystem.AddFile("custom/Options/Summary/Compact/square/summary.xml", new MockFileData("compact-square"));
+        var store = CreateStore(fileSystem);
+        var summary = VariantTable.Get(VariantKind.Summary);
+        var selection = new VariantSelection(Summary: choiceId);
+
+        await store.ApplyAsync("custom", summary, VariantTable.Resolve(summary, selection with { FloatingBars = VariantTable.SQUARE_BARS_ID }), CancellationToken.None);
+        Assert.Equal(expectedSquare, ReadText(fileSystem, "custom/summary.xml"));
+
+        await store.ApplyAsync("custom", summary, VariantTable.Resolve(summary, selection), CancellationToken.None);
+        Assert.Equal(expectedRound, ReadText(fileSystem, "custom/summary.xml"));
+
+        await store.ApplyAsync("custom", summary, summary.Default, CancellationToken.None);
+        Assert.Equal("round", ReadText(fileSystem, "custom/summary.xml"));
+    }
+
+    [Fact]
+    public async Task EveryDefault_UiWithoutOptions_ChangesNothing()
+    {
+        var fileSystem = new MockFileSystem();
+        var files = VariantTable.All.SelectMany(variant => variant.TargetFiles).ToArray();
+        foreach (var file in files)
+        {
+            fileSystem.AddFile($"custom/{file}", new MockFileData($"old {file}"));
+        }
+
+        var store = CreateStore(fileSystem);
+        foreach (var variant in VariantTable.All)
+        {
+            await store.ApplyAsync("custom", variant, variant.Default, CancellationToken.None);
+        }
+
+        Assert.All(files, file => Assert.Equal($"old {file}", ReadText(fileSystem, $"custom/{file}")));
+    }
+
+    [RealPackageFact]
+    public async Task EveryChoice_IsInTheUi_AndTheOriginalFilesComeBack()
+    {
+        var package = RealPackageLocator.ResolvePath();
+        var fileSystem = new MockFileSystem();
+        foreach (var variant in VariantTable.All)
+        {
+            var folders = variant.Choices.SelectMany(choice => choice.SourceFolders).Prepend(string.Empty);
+            foreach (var file in folders.SelectMany(folder => variant.TargetFiles.Select(target => Path.Combine(folder, target))))
+            {
+                fileSystem.AddFile(Path.Combine("custom", file), new MockFileData(await File.ReadAllBytesAsync(Path.Combine(package, file))));
+            }
+        }
+
+        var store = CreateStore(fileSystem);
+        var originals = VariantTable.All.SelectMany(variant => variant.TargetFiles).ToDictionary(file => file, file => fileSystem.File.ReadAllBytes($"custom/{file}"));
+        foreach (var variant in VariantTable.All)
+        {
+            foreach (var choice in variant.Choices)
+            {
+                await store.ApplyAsync("custom", variant, choice, CancellationToken.None);
+            }
+
+            await store.ApplyAsync("custom", variant, variant.Default, CancellationToken.None);
+        }
+
+        Assert.All(originals, original => Assert.Equal(original.Value, fileSystem.File.ReadAllBytes($"custom/{original.Key}")));
+    }
+
     private static FileVariantStore CreateStore(MockFileSystem fileSystem) => new(fileSystem, new FolderBackupStore(fileSystem));
 
     private static MockFileSystem CreateUiWithBars(string content)

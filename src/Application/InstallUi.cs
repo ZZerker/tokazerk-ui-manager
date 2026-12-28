@@ -30,7 +30,14 @@ public sealed class InstallUi(
             await guard.EnsureReadyAsync(install, ct).ConfigureAwait(false);
             var installed = await installedUiReader.ReadAsync(customPath, ct).ConfigureAwait(false);
             log.Write($"Found {installed.Kind} {installed.Version}");
+            var isFirstInstall = installed.Kind is InstalledUiKind.None or InstalledUiKind.GameDefault or InstalledUiKind.Other;
+            if (install is { Server: ServerKind.Blackthorn, IsRiskAccepted: false } && isFirstInstall)
+            {
+                throw new InstallProblemException(InstallProblem.MadeForEden());
+            }
+
             var settings = await this.ReadSettingsAsync(customPath, installed, ct).ConfigureAwait(false);
+            settings = settings with { Variants = settings.Variants.For(install.Server) };
 
             progress?.Report(new InstallProgress(InstallStep.DownloadingUi, 0));
             download = archiveStore.CreateDownloadPath(customPath);
@@ -137,19 +144,25 @@ public sealed class InstallUi(
         foreach (var variant in VariantTable.All)
         {
             var choice = VariantTable.Resolve(variant, settings.Variants);
-            if (choice == variant.Default)
+            while (choice != variant.Default)
             {
-                continue;
-            }
+                try
+                {
+                    await variantStore.ApplyAsync(staging, variant, choice, ct).ConfigureAwait(false);
+                    break;
+                }
+                catch (FileNotFoundException)
+                {
+                    warnings.Add($"This release does not include \"{choice.Label}\", the default is used instead.");
+                    if (choice.Id == VariantChoice.DEFAULT_ID)
+                    {
+                        break;
+                    }
 
-            try
-            {
-                await variantStore.ApplyAsync(staging, variant, choice, ct).ConfigureAwait(false);
-            }
-            catch (FileNotFoundException)
-            {
-                settings = settings with { Variants = settings.Variants.With(variant.Kind, VariantChoice.DEFAULT_ID) };
-                warnings.Add($"This release does not include \"{choice.Label}\", the default is used instead.");
+                    // The default can still need files of another option, such as the square bars.
+                    settings = settings with { Variants = settings.Variants.With(variant.Kind, VariantChoice.DEFAULT_ID) };
+                    choice = VariantTable.Resolve(variant, settings.Variants);
+                }
             }
         }
 
@@ -168,7 +181,7 @@ public sealed class InstallUi(
         IProgress<double>? progress,
         CancellationToken ct)
     {
-        var pack = MapPack.FromSetting(settings.Variants.MapSize);
+        var pack = MapPack.FromSetting(settings.Variants.MapSize).For(install.Server);
         if (withoutNewMaps)
         {
             await archiveStore.CopyMapsAsync(install.CustomPath, staging, ct).ConfigureAwait(false);
@@ -192,7 +205,7 @@ public sealed class InstallUi(
             throw new InstallProblemException(InstallProblem.MapsFailed(InstallProblems.From(ex, install.CustomPath)), ex);
         }
 
-        var warMaps = await applyWarMaps.ExecuteAsync(staging, install.Server, new WarMapSet(settings.Variants.WarMapZoneNames), ct).ConfigureAwait(false);
+        var warMaps = await applyWarMaps.ExecuteAsync(staging, install.Server, new WarMapSet(settings.Variants.WarMapZoneNames), null, ct).ConfigureAwait(false);
         if (!warMaps.Success)
         {
             log.Write($"War maps: {warMaps.Error}");

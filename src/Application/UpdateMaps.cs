@@ -14,7 +14,7 @@ public sealed class UpdateMaps(IInstallGuard guard, ApplyMapPack applyMapPack, A
         if (updates.Maps is not null)
         {
             log.Write($"Update the maps in {install.CustomPath} to {updates.Maps.Tag}");
-            await applyMapPack.UpdateAsync(install.CustomPath, updates.Maps, InstallUi.Forward(progress, InstallStep.InstallingMaps), ct).ConfigureAwait(false);
+            await applyMapPack.UpdateAsync(install.CustomPath, install.Server, updates.Maps, InstallUi.Forward(progress, InstallStep.InstallingMaps), ct).ConfigureAwait(false);
         }
 
         if (updates.WarMaps is null)

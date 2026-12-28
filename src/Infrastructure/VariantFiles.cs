@@ -15,8 +15,8 @@ internal static class VariantFiles
 
         var installed = fileSystem.File.ReadAllBytes(target);
         return variant.Choices
-            .Where(choice => choice.SourceFolder is not null)
-            .Select(choice => fileSystem.Path.Combine(customPath, choice.SourceFolder!, targetFile))
+            .SelectMany(choice => choice.SourceFolders)
+            .Select(folder => fileSystem.Path.Combine(customPath, folder, targetFile))
             .Any(source => fileSystem.File.Exists(source) && fileSystem.File.ReadAllBytes(source).AsSpan().SequenceEqual(installed));
     }
 }

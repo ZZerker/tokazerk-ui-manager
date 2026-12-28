@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TokaZerkUIConfig.App.ViewModels"
+        xmlns:game="using:TokaZerkUIConfig.App.GameView"
         xmlns:views="using:TokaZerkUIConfig.App.Views"
         x:Class="TokaZerkUIConfig.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -28,6 +29,9 @@
     </DataTemplate>
     <DataTemplate DataType="vm:FontsViewModel">
       <views:FontsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:GameViewModel">
+      <game:GameViewControl />
     </DataTemplate>
   </Window.DataTemplates>
 
@@ -97,7 +101,7 @@
                     Spacing="12"
                     Margin="16,16,16,0"
                     IsVisible="{Binding !Selected.IsEnabled}">
-          <TextBlock Text="Install the TokaZerk UI first, then you can change this." VerticalAlignment="Center" />
+          <TextBlock Text="{Binding LockedText}" VerticalAlignment="Center" />
           <Button Content="Go to Installation" Command="{Binding ShowInstallationCommand}" />
         </StackPanel>
         <ContentControl Content="{Binding Selected}"
@@ -162,6 +166,23 @@
           </StackPanel>
         </StackPanel>
       </Border>
+    </Border>
+
+    <Border Grid.Row="1"
+            Grid.RowSpan="2"
+            Background="#E0101010"
+            KeyboardNavigation.TabNavigation="Cycle"
+            IsVisible="{Binding IsDownloadingMaps}">
+      <StackPanel Width="420" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock Text="{Binding MapDownloadText}" FontSize="20" FontWeight="Bold" />
+        <ProgressBar Minimum="0"
+                     Maximum="1"
+                     Value="{Binding MapDownloadProgress}"
+                     IsIndeterminate="{Binding IsMapDownloadOpenEnded}"
+                     Height="6"
+                     AutomationProperties.Name="Map download progress" />
+        <Button Content="Cancel" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding CanCancelDownload}" />
+      </StackPanel>
     </Border>
 
     <Border Grid.Row="1"

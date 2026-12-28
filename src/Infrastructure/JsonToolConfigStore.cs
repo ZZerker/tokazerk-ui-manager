@@ -9,12 +9,12 @@ public sealed class JsonToolConfigStore(IFileSystem fileSystem, LocatorEnvironme
 {
     private const string CONFIG_FILE_NAME = "config.json";
 
-    public async Task<ToolConfig> LoadAsync(CancellationToken ct)
+    public async Task<ToolConfig?> LoadAsync(CancellationToken ct)
     {
         var path = this.TryGetConfigPath();
         if (path is null || !fileSystem.File.Exists(path))
         {
-            return ToolConfig.Default;
+            return null;
         }
 
         try

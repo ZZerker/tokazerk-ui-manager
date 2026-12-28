@@ -19,10 +19,9 @@ public sealed class ApplyVariant(IVariantStore variantStore, ISettingsRepository
             var selection = existing.Variants.With(kind, choiceId);
 
             await variantStore.ApplyAsync(customPath, variant, VariantTable.Resolve(variant, selection), ct).ConfigureAwait(false);
-            if (kind == VariantKind.FloatingBars)
+            foreach (var follower in VariantTable.All.Where(v => v.Follows(kind)))
             {
-                var targetWindow = VariantTable.Get(VariantKind.TargetWindow);
-                await variantStore.ApplyAsync(customPath, targetWindow, VariantTable.Resolve(targetWindow, selection), ct).ConfigureAwait(false);
+                await variantStore.ApplyAsync(customPath, follower, VariantTable.Resolve(follower, selection), ct).ConfigureAwait(false);
             }
 
             await settingsRepository.SaveAsync(customPath, existing with { Variants = selection }, ct).ConfigureAwait(false);

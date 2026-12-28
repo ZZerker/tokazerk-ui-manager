@@ -11,18 +11,23 @@ public partial class MainWindowViewModel(
     InstallViewModel install,
     MapsViewModel maps,
     FontsViewModel fonts,
+    GameViewModel gameView,
     WindowsViewModel windows,
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
     ApplyMapPack applyMapPack,
     ApplyWarMaps applyWarMaps,
+    ApplyLauncherMaps applyLauncherMaps,
     ApplyFontSettings applyFontSettings,
     IToolConfigStore toolConfigStore) : ObservableObject
 {
+    private const string LOADING_TEXT = "Loading...";
+
     private int selectionRevision;
     private bool selectionEventsSubscribed;
     private readonly SemaphoreSlim toolConfigLock = new(1, 1);
     private ToolConfig toolConfig = ToolConfig.Default;
+    private CancellationTokenSource? runningDownload;
 
     [ObservableProperty]
     private SectionViewModel selected = install;
@@ -32,6 +37,9 @@ public partial class MainWindowViewModel(
 
     [ObservableProperty]
     private string statusText = "No custom UI is installed";
+
+    [ObservableProperty]
+    private string lockedText = LOADING_TEXT;
 
     [ObservableProperty]
     private string windowTitle = ManagerTitle;
@@ -46,11 +54,28 @@ public partial class MainWindowViewModel(
     [ObservableProperty]
     private AvailableUpdates? updates;
 
+    [ObservableProperty]
+    private bool isDownloadingMaps;
+
+    [ObservableProperty]
+    private string mapDownloadText = string.Empty;
+
+    [ObservableProperty]
+    private double mapDownloadProgress;
+
+    [ObservableProperty]
+    private bool isMapDownloadOpenEnded;
+
+    [ObservableProperty]
+    private bool canCancelDownload;
+
     public InstallViewModel Install => install;
 
-    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts];
+    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, gameView];
 
     private ServerKind SelectedServer => install.SelectedInstall?.Server ?? ServerKind.Unknown;
+
+    private bool IsEdenLauncherOffered => OperatingSystem.IsWindows() && this.SelectedServer != ServerKind.Blackthorn;
 
     public async Task InitializeAsync(CancellationToken ct)
     {
@@ -76,40 +101,85 @@ public partial class MainWindowViewModel(
             }
         }
 
-        var updates = await install.FindUpdatesAsync(ct);
-        this.Updates = updates is { Any: true } && !install.IsInstalling ? updates : null;
+        var updates = await install.FindUpdatesAsync(ct) ?? AvailableUpdates.None;
+        if (this.toolConfig.UseMapsInLauncher && this.IsEdenLauncherOffered)
+        {
+            updates = updates with { LauncherMaps = await applyLauncherMaps.FindUpdateAsync(ct) };
+        }
+
+        this.Updates = updates.Any && !install.IsInstalling && !install.IsApplyingChanges ? updates : null;
     }
 
     [RelayCommand]
-    private Task UpdateNowAsync()
+    private async Task UpdateNowAsync()
     {
         var updates = this.Updates;
         this.Updates = null;
         this.Selected = install;
-        return updates is null ? Task.CompletedTask : install.StartUpdatesAsync(updates);
+        if (updates is { AnyForTheGame: true })
+        {
+            await install.StartUpdatesAsync(updates);
+        }
+
+        if (updates?.LauncherMaps is not null)
+        {
+            await this.RunCancellableAsync(this.UpdateLauncherMapsAsync);
+        }
+    }
+
+    private async Task UpdateLauncherMapsAsync(CancellationToken ct)
+    {
+        var result = await this.ApplyLauncherMapsAsync(useOurMaps: true, ct);
+        this.StatusText = result.Success ? "Our maps are installed in the Eden launcher." : $"{result.Error}";
+        if (!result.Success)
+        {
+            maps.Error = result.Error;
+            this.Selected = maps;
+            this.HasUnsavedChanges = maps.IsEnabled;
+        }
     }
 
     [RelayCommand]
-    private void UpdateLater() => this.Updates = null;
+    private void CancelDownload() => this.runningDownload?.Cancel();
 
-    private bool CanChange() => this.HasUnsavedChanges && !install.IsInstalling;
-
-    [RelayCommand(CanExecute = nameof(CanChange))]
-    private async Task ApplyAsync(CancellationToken ct)
+    private async Task RunCancellableAsync(Func<CancellationToken, Task> work)
     {
-        if (this.InstallPath is null || !maps.IsEnabled)
-        {
-            return;
-        }
-
+        using var cancellation = new CancellationTokenSource();
+        this.runningDownload = cancellation;
         install.IsApplyingChanges = true;
         try
         {
-            await this.ApplyChangesAsync(this.InstallPath, ct);
+            await work(cancellation.Token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            this.StatusText = "Download cancelled. Click Apply to try again, or Reset to keep what you have.";
+            this.HasUnsavedChanges = maps.IsEnabled;
         }
         finally
         {
+            this.runningDownload = null;
             install.IsApplyingChanges = false;
+        }
+    }
+
+    [RelayCommand]
+    private void UpdateLater()
+    {
+        this.HasUnsavedChanges |= this.Updates?.LauncherMaps is not null && maps.IsEnabled;
+        this.Updates = null;
+    }
+
+    private bool CanChange() => this.HasUnsavedChanges && !install.IsInstalling;
+
+    private bool CanApply() => this.CanChange() && maps.IsEnabled;
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private async Task ApplyAsync()
+    {
+        if (this.InstallPath is { } customPath && maps.IsEnabled)
+        {
+            await this.RunCancellableAsync(ct => this.ApplyChangesAsync(customPath, ct));
         }
     }
 
@@ -118,74 +188,107 @@ public partial class MainWindowViewModel(
         var appliedSelectionRevision = this.selectionRevision;
         var mapPack = maps.SelectedPack;
         var warMaps = maps.SelectedWarMaps;
-        var floatingBarsChoiceId = windows.SelectedFloatingBarsId;
-        var targetWindowChoiceId = windows.SelectedTargetWindowId;
-        var floatTargetChoiceId = windows.SelectedFloatTargetId;
+        var useMapsInLauncher = maps.UseMapsInLauncher;
+        var windowSelection = windows.Selection;
 
-        var fontResult = await applyFontSettings.ExecuteAsync(customPath,fonts.Current, ct);
+        var fontResult = await applyFontSettings.ExecuteAsync(customPath, fonts.Current, ct);
         fonts.SetApplyError(fontResult.Success ? null : fontResult.Error ?? "Could not apply the font sizes");
 
-        maps.ApplyProgress = 0;
-        maps.IsApplying = true;
-        ApplyResult mapResult;
-        ApplyResult warMapResult;
-        try
+        var windowResults = new List<ApplyResult>();
+        foreach (var variant in VariantTable.All)
         {
-            var progress = new Progress<double>(p => maps.ApplyProgress = p);
-            mapResult = await applyMapPack.ExecuteAsync(customPath, this.SelectedServer, mapPack, progress, ct);
-            warMapResult = await applyWarMaps.ExecuteAsync(customPath,this.SelectedServer, warMaps, ct);
-        }
-        finally
-        {
-            maps.IsApplying = false;
+            windowResults.Add(await applyVariant.ExecuteAsync(customPath, variant.Kind, windowSelection.Get(variant.Kind), ct));
         }
 
-        var floatingBarsResult = await applyVariant.ExecuteAsync(
-            customPath,
-            VariantKind.FloatingBars,
-            floatingBarsChoiceId,
-            ct);
-        var targetWindowResult = await applyVariant.ExecuteAsync(
-            customPath,
-            VariantKind.TargetWindow,
-            targetWindowChoiceId,
-            ct);
-        var floatTargetResult = await applyVariant.ExecuteAsync(
-            customPath,
-            VariantKind.FloatTarget,
-            floatTargetChoiceId,
-            ct);
+        var (mapResult, warMapResult) = await this.ApplyMapsAsync(customPath, mapPack, warMaps, ct);
+        var launcherResult = maps.IsLauncherFound ? await this.ApplyLauncherMapsAsync(useMapsInLauncher, ct) : ApplyResult.Ok();
 
-        var mapErrors = new[] { mapResult, warMapResult }
+        var mapErrors = new[] { mapResult, warMapResult, launcherResult }
             .Where(result => !result.Success)
             .Select(result => result.Error ?? "Could not apply the maps");
         var mapError = string.Join(Environment.NewLine, mapErrors);
         maps.Error = mapError.Length == 0 ? null : mapError;
 
-        var windowErrors = new[] { floatingBarsResult, targetWindowResult, floatTargetResult }
+        var windowErrors = windowResults
             .Where(result => !result.Success)
-            .Select(result => result.Error ?? "Could not apply the window selection");
+            .Select(result => result.Error ?? "Could not apply the window selection")
+            .Distinct();
         var windowError = string.Join(Environment.NewLine, windowErrors);
         windows.Error = windowError.Length == 0 ? null : windowError;
 
-        this.HasUnsavedChanges = appliedSelectionRevision != this.selectionRevision
-            || !fontResult.Success
-            || !mapResult.Success
-            || !warMapResult.Success
-            || !floatingBarsResult.Success
-            || !targetWindowResult.Success
-            || !floatTargetResult.Success;
+        ApplyResult[] results = [fontResult, .. windowResults, mapResult, warMapResult, launcherResult];
+        var failed = results.FirstOrDefault(result => !result.Success);
+        this.HasUnsavedChanges = appliedSelectionRevision != this.selectionRevision || failed is not null;
+        this.StatusText = failed is null ? "Your changes are applied. Restart the game if it is open." : $"Not everything was applied: {failed.Error}";
+    }
+
+    private async Task<(ApplyResult Maps, ApplyResult WarMaps)> ApplyMapsAsync(string customPath, MapPack mapPack, WarMapSet warMaps, CancellationToken ct)
+    {
+        try
+        {
+            var mapResult = await this.ShowProgressAsync("maps", progress => applyMapPack.ExecuteAsync(customPath, this.SelectedServer, mapPack, progress, ct));
+            var warMapResult = await this.ShowProgressAsync("war maps", progress => applyWarMaps.ExecuteAsync(customPath, this.SelectedServer, warMaps, progress, ct));
+            return (mapResult, warMapResult);
+        }
+        finally
+        {
+            await maps.RefreshPreviewAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task<ApplyResult> ApplyLauncherMapsAsync(bool useOurMaps, CancellationToken ct)
+    {
+        var name = useOurMaps ? "launcher maps" : "original launcher maps";
+        var result = await this.ShowProgressAsync(name, progress => applyLauncherMaps.ExecuteAsync(useOurMaps, progress, ct));
+        maps.ShowLauncher(await applyLauncherMaps.FindLauncherAsync(CancellationToken.None));
+        if (result.Success && this.toolConfig.UseMapsInLauncher != useOurMaps)
+        {
+            await this.SaveToolConfigAsync(config => config with { UseMapsInLauncher = useOurMaps });
+        }
+
+        return result;
+    }
+
+    private async Task<ApplyResult> ShowProgressAsync(string name, Func<IProgress<double>, Task<ApplyResult>> work)
+    {
+        var isRunning = true;
+        try
+        {
+            return await work(new Progress<double>(fraction =>
+            {
+                // Reports are queued, the last ones can arrive after the work has ended.
+                if (isRunning)
+                {
+                    this.ShowMapDownload(name, fraction);
+                }
+            }));
+        }
+        finally
+        {
+            isRunning = false;
+            this.IsDownloadingMaps = false;
+        }
+    }
+
+    private void ShowMapDownload(string name, double fraction)
+    {
+        this.MapDownloadProgress = fraction;
+        this.IsMapDownloadOpenEnded = fraction is 0 or 1;
+        this.CanCancelDownload = fraction < 1;
+        this.MapDownloadText = fraction switch
+        {
+            0 => $"Looking for the {name}...",
+            1 => $"Installing the {name}...",
+            _ => $"Downloading the {name}, {fraction:P0}",
+        };
+        this.IsDownloadingMaps = true;
     }
 
     [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ResetAsync(CancellationToken ct)
     {
-        var resetSelectionRevision = this.selectionRevision;
+        this.HasUnsavedChanges = false;
         await this.RefreshSectionsAsync(ct);
-        if (maps.IsEnabled && resetSelectionRevision == this.selectionRevision)
-        {
-            this.HasUnsavedChanges = false;
-        }
     }
 
     private void SubscribeToSelectionChanges()
@@ -214,11 +317,17 @@ public partial class MainWindowViewModel(
     private async void OnInstallSelected(object? sender, EventArgs e)
     {
         this.InstallPath = install.SelectedInstall?.CustomPath;
+        await this.ReloadSectionsAsync();
+    }
 
+    private async void OnInstalled(object? sender, EventArgs e) => await this.ReloadSectionsAsync();
+
+    private async Task ReloadSectionsAsync()
+    {
+        this.HasUnsavedChanges = false;
         try
         {
             await this.RefreshSectionsAsync(CancellationToken.None);
-            this.HasUnsavedChanges = false;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -226,25 +335,14 @@ public partial class MainWindowViewModel(
         }
     }
 
-    private async void OnInstalled(object? sender, EventArgs e)
+    private async void OnUpdateChannelChanged(object? sender, EventArgs e) => await this.SaveToolConfigAsync(config => config with
     {
-        try
-        {
-            await this.RefreshSectionsAsync(CancellationToken.None);
-            this.HasUnsavedChanges = false;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            install.ShowReadError(ex);
-        }
-    }
+        UpdateChannel = install.IncludeBetaReleases ? UpdateChannel.Beta : UpdateChannel.Stable
+    });
 
-    private async void OnUpdateChannelChanged(object? sender, EventArgs e)
+    private async Task SaveToolConfigAsync(Func<ToolConfig, ToolConfig> change)
     {
-        this.toolConfig = this.toolConfig with
-        {
-            UpdateChannel = install.IncludeBetaReleases ? UpdateChannel.Beta : UpdateChannel.Stable
-        };
+        this.toolConfig = change(this.toolConfig);
 
         await this.toolConfigLock.WaitAsync();
         try
@@ -275,7 +373,7 @@ public partial class MainWindowViewModel(
     {
         try
         {
-            this.toolConfig = await toolConfigStore.LoadAsync(ct);
+            this.toolConfig = await toolConfigStore.LoadAsync(ct) ?? ToolConfig.For(AppVersion.Current);
             install.ConfigError = null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -316,23 +414,36 @@ public partial class MainWindowViewModel(
             return;
         }
 
-        maps.IsEnabled = true;
-        fonts.IsEnabled = true;
+        windows.Load(state, this.SelectedServer);
         windows.IsEnabled = true;
+        fonts.IsEnabled = true;
+        gameView.IsEnabled = true;
+        fonts.Load(customPath, state);
+        this.LockedText = LOADING_TEXT;
         this.StatusText = customPath;
 
+        var launcher = this.IsEdenLauncherOffered ? await applyLauncherMaps.FindLauncherAsync(ct) : null;
+        maps.LoadLauncher(launcher, this.toolConfig.UseMapsInLauncher, this.IsEdenLauncherOffered);
         await maps.LoadAsync(customPath, this.SelectedServer, state, ct);
-        windows.Load(state);
-        fonts.Load(customPath, state);
+        maps.IsEnabled = true;
+        this.ApplyCommand.NotifyCanExecuteChanged();
+
+        if (state.Settings.Variants.WarMap != VariantTable.WarMapFor(this.SelectedServer))
+        {
+            this.HasUnsavedChanges = true;
+            this.StatusText = $"The installed war map does not fit {this.SelectedServer}. Click Apply to replace it.";
+        }
     }
 
     private void DisableConfigurationSections(string statusText)
     {
         maps.IsEnabled = false;
         fonts.IsEnabled = false;
+        gameView.IsEnabled = false;
         windows.IsEnabled = false;
         this.HasUnsavedChanges = false;
         this.Selected = install;
+        this.LockedText = "Install the TokaZerk UI first, then you can change this.";
         this.StatusText = statusText;
     }
 }

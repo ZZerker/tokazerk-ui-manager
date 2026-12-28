@@ -1,0 +1,82 @@
+# TokaZerk UI Manager
+
+Installs, updates and configures the [TokaZerk UI](https://github.com/tokajer/TokaZerkUI) for Dark Age of Camelot. One file, nothing to install, for Windows and Linux.
+
+The UI is made for **Eden**. You can also install it on **Blackthorn** and get the maps and the war map that fit there, but some windows and information may be wrong or missing.
+
+> The manager is in beta. Please report problems under [Issues](https://github.com/ZZerker/tokazerk-ui-manager/issues).
+
+## Quick start
+
+1. Download the newest version from [Releases](https://github.com/ZZerker/tokazerk-ui-manager/releases):
+   - Windows: `TokaZerkUIManager-win-x64.exe`
+   - Linux: `TokaZerkUIManager-linux-x64`
+2. Close the game and start the file.
+3. Check the game folder. If yours was not found, click **Browse...** and choose the folder that contains `camelot.exe`.
+4. Click **Install TokaZerk UI**.
+5. Start the game.
+
+**Windows:** the file is not signed, so Windows may warn you. Click **More info**, then **Run anyway**.
+
+**Linux:** make the file executable first:
+
+```bash
+chmod +x TokaZerkUIManager-linux-x64
+./TokaZerkUIManager-linux-x64
+```
+
+## What it can do
+
+| Page | Options |
+|---|---|
+| **Installation** | Install or update the UI, restore a previous UI, update the manager, include beta releases |
+| **Maps** | Zone maps in 256, 512 or 1024 px, with or without labels. War maps with or without zone names. On Blackthorn you only choose the size |
+| **Fonts & Windows** | Font sizes and other versions of some windows, with a preview (see below) |
+| **Game view** | Try your UI on a game screen: open and move windows, switch tabs, use the chat. It changes nothing in your game |
+
+Choose what you like and click **Apply**. Restart the game if it was open.
+
+When a new UI or new maps are out, the manager tells you at the start. Your fonts, windows and map choices are kept when you update.
+
+### Window options
+
+| Option | Choices (the first one is the default) |
+|---|---|
+| Floating bars | Round or square ends |
+| Target window | Blue or purple |
+| Summary window | Normal or compact |
+| New Summary window | Normal or HUD |
+| Performance meter | Normal or signal bars |
+| Your arrow on the maps | Pink, red or the classic red drop |
+| War map symbols | 3D or classic |
+
+### Maps in the Eden launcher (Windows only)
+
+The Maps page can also put our maps into the Eden launcher.
+
+- Close the launcher first. Windows asks for permission.
+- Launcher updates can overwrite these maps. The manager notices that and offers to install them again.
+- Untick the box and click **Apply** to get the original maps back.
+
+## Your files are safe
+
+- The manager replaces the folder `ui/custom` as a whole. Whatever was in it is first saved as a zip in `ui/backups`.
+- To go back, use **Restore a previous UI** on the Installation page.
+- Of older TokaZerk UI versions, only the newest backup is kept. Backups of other UIs are never deleted.
+- If you cancel or a download fails, your current UI stays as it was.
+
+**Did you change files in `ui/custom` yourself?** An update replaces them. You find them in the backup zip.
+
+## Problems
+
+| Problem | What to do |
+|---|---|
+| The game folder is not found | Click **Browse...** and choose the folder with `camelot.exe` |
+| The manager may not write to the game folder | Click **Restart as administrator** (Windows), or give your user write access |
+| No stable release is found | Tick **Include beta releases** |
+| Something else goes wrong | Click **Copy details** and paste the text into a new [issue](https://github.com/ZZerker/tokazerk-ui-manager/issues) |
+
+The log and the settings of the manager are here:
+
+- Windows: `%APPDATA%\TokaZerkUIConfig`
+- Linux: `~/.config/TokaZerkUIConfig`

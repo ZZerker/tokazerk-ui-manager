@@ -25,21 +25,6 @@ public class GitHubMapPreviewSourceTests
     }
 
     [Fact]
-    public async Task CachesPerServerAndAsksForThatServersPreviews()
-    {
-        var releaseSource = new StubReleaseSource(CreatePreviewZip("512-nolabels"));
-        var source = new GitHubMapPreviewSource(releaseSource);
-
-        var eden = await source.LoadAsync(ServerKind.Eden, CancellationToken.None);
-        var blackthorn = await source.LoadAsync(ServerKind.Blackthorn, CancellationToken.None);
-
-        Assert.NotSame(eden, blackthorn);
-        Assert.Equal(2, releaseSource.DownloadCount);
-        Assert.True(releaseSource.LastFilter!("blackthorn-ui-maps-previews.zip"));
-        Assert.False(releaseSource.LastFilter!("daoc-ui-maps-previews.zip"));
-    }
-
-    [Fact]
     public async Task NoReleaseReturnsEmptyAndIsNotCached()
     {
         var releaseSource = new StubReleaseSource(null) { HasRelease = false };

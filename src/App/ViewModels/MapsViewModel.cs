@@ -30,7 +30,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         this.SizeChoices = MapPackTable.Sizes
             .Select(size => new MapPackChoiceViewModel(
                 size.ToString(CultureInfo.InvariantCulture),
-                size == MapPack.Default.Size ? $"{size} px (default)" : $"{size} px",
+                SizeLabel(size, ServerKind.Unknown),
                 this.OnSizeSelected))
             .ToArray();
         this.LabelChoices =
@@ -62,6 +62,24 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     public event EventHandler? SelectionChanged;
 
     [ObservableProperty]
+    private bool isLabelChoiceOffered = true;
+
+    [ObservableProperty]
+    private bool isWarMapChoiceOffered = true;
+
+    [ObservableProperty]
+    private bool isLauncherOffered;
+
+    [ObservableProperty]
+    private bool isLauncherFound;
+
+    [ObservableProperty]
+    private bool useMapsInLauncher;
+
+    [ObservableProperty]
+    private string launcherText = string.Empty;
+
+    [ObservableProperty]
     private string? error;
 
     [ObservableProperty]
@@ -73,16 +91,17 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     [ObservableProperty]
     private bool isPreviewUnavailable;
 
-    [ObservableProperty]
-    private bool isApplying;
-
-    [ObservableProperty]
-    private double applyProgress;
-
     public async Task LoadAsync(string customPath, ServerKind server, CurrentState state, CancellationToken ct)
     {
         this.customPath = customPath;
-        this.SelectPack(MapPack.FromSetting(state.Settings.Variants.MapSize));
+        this.IsWarMapChoiceOffered = WarMapSet.IsDownloadedFor(server);
+        this.IsLabelChoiceOffered = MapPack.HasLabels(server);
+        foreach (var choice in this.SizeChoices)
+        {
+            choice.Label = SizeLabel(int.Parse(choice.Key, CultureInfo.InvariantCulture), server);
+        }
+
+        this.SelectPack(MapPack.FromSetting(state.Settings.Variants.MapSize).For(server));
         this.SelectWarMaps(new WarMapSet(state.Settings.Variants.WarMapZoneNames));
         this.Error = state.SettingsError;
 
@@ -106,13 +125,41 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         }
     }
 
+    public void LoadLauncher(LauncherMaps? launcher, bool useMapsInLauncher, bool isOffered)
+    {
+        this.IsLauncherOffered = isOffered;
+        this.isLoadingSelection = true;
+        this.UseMapsInLauncher = useMapsInLauncher;
+        this.isLoadingSelection = false;
+        this.ShowLauncher(launcher);
+    }
+
+    public void ShowLauncher(LauncherMaps? launcher)
+    {
+        this.IsLauncherFound = launcher is not null;
+        this.LauncherText = launcher switch
+        {
+            null => "The Eden launcher was not found.",
+            { InstalledTag: { } tag } => $"Our maps {tag} are installed in the launcher.",
+            _ => "The launcher shows its own maps.",
+        };
+    }
+
+    partial void OnUseMapsInLauncherChanged(bool value)
+    {
+        if (!this.isLoadingSelection)
+        {
+            this.SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public void Dispose()
     {
         this.Preview?.Dispose();
         this.Preview = null;
     }
 
-    private async Task RefreshPreviewAsync(CancellationToken ct)
+    public async Task RefreshPreviewAsync(CancellationToken ct)
     {
         var revision = ++this.previewRevision;
         var pack = this.SelectedPack;
@@ -158,6 +205,9 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         this.IsPreviewUnavailable = pngBytes is null;
         previous?.Dispose();
     }
+
+    private static string SizeLabel(int size, ServerKind server) =>
+        $"{size} px, {MapPackTable.ApproximateMegabytes(size, server)} MB{(size == MapPack.Default.Size ? " (default)" : string.Empty)}";
 
     private void OnSizeSelected(MapPackChoiceViewModel selected)
     {

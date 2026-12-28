@@ -27,7 +27,7 @@
           </ItemsControl>
         </StackPanel>
 
-        <StackPanel>
+        <StackPanel IsVisible="{Binding IsLabelChoiceOffered}">
           <TextBlock Text="Labels"
                      Foreground="{DynamicResource TextSecondaryBrush}"
                      Margin="0,0,0,8" />
@@ -43,7 +43,7 @@
           </ItemsControl>
         </StackPanel>
 
-        <StackPanel>
+        <StackPanel IsVisible="{Binding IsWarMapChoiceOffered}">
           <TextBlock Text="War maps"
                      Foreground="{DynamicResource TextSecondaryBrush}"
                      Margin="0,0,0,8" />
@@ -60,6 +60,24 @@
         </StackPanel>
       </StackPanel>
 
+      <TextBlock Text="Other maps are downloaded when you click Apply."
+                 Foreground="{DynamicResource TextSecondaryBrush}"
+                 FontSize="12"
+                 Margin="0,12,0,0" />
+
+      <StackPanel IsVisible="{Binding IsLauncherOffered}" Margin="0,16,0,0" Spacing="4">
+        <CheckBox Content="Also use our maps in the Eden launcher, 136 MB"
+                  IsChecked="{Binding UseMapsInLauncher}"
+                  IsEnabled="{Binding IsLauncherFound}" />
+        <TextBlock Text="{Binding LauncherText}" FontSize="12" />
+        <TextBlock Text="Launcher updates overwrite these maps. The tool then offers to install them again. Windows asks for permission, and the launcher must be closed. Untick the box to get the original maps back."
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   FontSize="12"
+                   MaxWidth="640"
+                   HorizontalAlignment="Left"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+
       <TextBlock Text="Camelot Hills"
                  Foreground="{DynamicResource TextSecondaryBrush}"
                  Margin="0,16,0,8" />
@@ -71,7 +89,7 @@
                Stretch="None"
                RenderOptions.BitmapInterpolationMode="None" />
       </Border>
-      <TextBlock Text="Preview not available"
+      <TextBlock Text="The preview appears once these maps are installed."
                  IsVisible="{Binding IsPreviewUnavailable}"
                  Foreground="{DynamicResource TextSecondaryBrush}"
                  FontSize="11" />
@@ -81,11 +99,6 @@
                  Foreground="{DynamicResource TextSecondaryBrush}"
                  FontSize="11"
                  Margin="0,8,0,0" />
-      <ProgressBar Minimum="0"
-                   Maximum="1"
-                   Value="{Binding ApplyProgress}"
-                   IsVisible="{Binding IsApplying}"
-                   Margin="0,8,0,0" />
       <TextBlock Text="{Binding Error}"
                  IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
                  TextWrapping="Wrap"
