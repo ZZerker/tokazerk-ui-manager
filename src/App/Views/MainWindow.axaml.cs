@@ -6,7 +6,7 @@ namespace TokaZerkUIConfig.App.Views;
 
 public partial class MainWindow : Window
 {
-    private const string DISCORD_INVITE = "https://discord.gg/mYCueffjY";
+    private const string DISCORD_INVITE = "https://discord.gg/trDNhkN6Qn";
 
     public MainWindow()
     {
