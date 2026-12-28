@@ -74,6 +74,14 @@ public class ReleaseRepositoriesTests
     }
 
     [Fact]
+    public void IsToolAsset_KeepsTheAppImageAndTheLinuxBinaryApart()
+    {
+        Assert.True(ReleaseRepositories.IsToolAsset("TokaZerkUIManager-linux-x64.AppImage", "linux-x64-appimage"));
+        Assert.False(ReleaseRepositories.IsToolAsset("TokaZerkUIManager-linux-x64", "linux-x64-appimage"));
+        Assert.False(ReleaseRepositories.IsToolAsset("TokaZerkUIManager-linux-x64.AppImage", "linux-x64"));
+    }
+
+    [Fact]
     public void IsToolAsset_DoesNotMatchLinuxX64MuslAgainstLinuxX64()
     {
         Assert.False(ReleaseRepositories.IsToolAsset("TokaZerkUIManager-linux-x64-musl", "linux-x64"));

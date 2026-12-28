@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TokaZerk UI Manager
+Comment=Install and configure the TokaZerk UI for Dark Age of Camelot
+Exec=TokaZerkUIManager
+Icon=TokaZerkUIManager
+Categories=Game;
+Terminal=false

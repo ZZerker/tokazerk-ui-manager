@@ -10,6 +10,7 @@ public static class ReleaseRepositories
     public const string MAPS_REPO = "daoc-ui-maps";
     public const string EDEN_MAPS_PREFIX = "daoc-ui-maps";
     public const string BLACKTHORN_MAPS_PREFIX = "blackthorn-ui-maps";
+    public const string APP_IMAGE_SUFFIX = "-appimage";
 
     public static bool IsUiAsset(string name) =>
         name.StartsWith("TokaZerkUI-nomaps-v", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
@@ -26,6 +27,7 @@ public static class ReleaseRepositories
     {
         "win-x64" => name.Equals("TokaZerkUIManager-win-x64.exe", StringComparison.OrdinalIgnoreCase),
         "linux-x64" => name.Equals("TokaZerkUIManager-linux-x64", StringComparison.OrdinalIgnoreCase),
+        "linux-x64" + APP_IMAGE_SUFFIX => name.Equals("TokaZerkUIManager-linux-x64.AppImage", StringComparison.OrdinalIgnoreCase),
         _ => false,
     };
 }

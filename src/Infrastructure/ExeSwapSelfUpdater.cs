@@ -8,12 +8,11 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
 {
-    public string DownloadPath =>
-        (Environment.ProcessPath ?? throw new InvalidOperationException("The running executable path is unknown")) + ".new";
+    public string DownloadPath => ProgramFile.Path + ".new";
 
     public Task<bool> ApplyAsync(string downloadedFile, CancellationToken ct)
     {
-        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("The running executable path is unknown");
+        var exe = ProgramFile.Path;
         var old = exe + ".old";
         var moved1 = false;
         var moved2 = false;
@@ -95,7 +94,7 @@ public sealed class ExeSwapSelfUpdater(IFileSystem fileSystem) : ISelfUpdater
 
     public void CleanupOnStart()
     {
-        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("The running executable path is unknown");
+        var exe = ProgramFile.Path;
         foreach (var leftover in new[] { exe + ".old", this.DownloadPath })
         {
             try
