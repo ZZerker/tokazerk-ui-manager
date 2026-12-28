@@ -198,7 +198,7 @@
       <TextBlock Classes="heading" Text="This tool" />
       <TextBlock Text="{Binding ToolText}" />
 
-      <Image Source="avares://TokaZerkUIManager/Assets/logo/tokazerk-banner.png"
+      <Image Source="avares://TokaZerkUIManager/Assets/logo/tokazerk-banner-transparent.png"
              MaxHeight="152"
              HorizontalAlignment="Left"
              RenderOptions.BitmapInterpolationMode="HighQuality"
