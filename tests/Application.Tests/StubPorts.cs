@@ -155,6 +155,8 @@ internal sealed class StubPreviewRenderer : IUiPreviewRenderer
     public Task<ScenePreview> RenderSceneAsync(string customPath, FontSettings fonts, VariantSelection variants, CancellationToken ct) =>
         throw new NotSupportedException();
 
+    public Task<SceneFrame?> PlaySceneAsync(TimeSpan elapsed, CancellationToken ct) => throw new NotSupportedException();
+
     public void Invalidate()
     {
         this.InvalidateCalls++;

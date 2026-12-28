@@ -479,6 +479,8 @@ public sealed class InstallFlowTests : IDisposable
         public Task<ScenePreview> RenderSceneAsync(string customPath, FontSettings fonts, VariantSelection variants, CancellationToken ct) =>
             throw new NotSupportedException();
 
+        public Task<SceneFrame?> PlaySceneAsync(TimeSpan elapsed, CancellationToken ct) => throw new NotSupportedException();
+
         public void Invalidate()
         {
         }

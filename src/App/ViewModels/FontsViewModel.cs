@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,6 +19,7 @@ public sealed partial class FontsViewModel : SectionViewModel
     private readonly IUiPreviewRenderer previewRenderer;
     private IReadOnlyList<SceneWindowBounds> sceneBounds = [];
     private bool loading;
+    private bool playing;
     private string? loadError;
     private string? tierOrderMessage;
     private string? renderError;
@@ -273,13 +276,7 @@ public sealed partial class FontsViewModel : SectionViewModel
             this.Scene = ToBitmap(sceneResult.PngBytes);
             oldScene?.Dispose();
 
-            if (zoomResult is not null && this.ZoomedWindowId == zoomId)
-            {
-                var oldZoom = this.ZoomedPreview;
-                this.ZoomedPreview = ToBitmap(zoomResult.PngBytes);
-                oldZoom?.Dispose();
-            }
-
+            this.ShowZoom(zoomId, zoomResult);
             this.renderError = null;
             this.RefreshError();
         }
@@ -301,6 +298,81 @@ public sealed partial class FontsViewModel : SectionViewModel
                 this.IsRendering = false;
             }
         }
+    }
+
+    public async Task PlayAsync(TimeSpan elapsed)
+    {
+        if (this.playing || this.IsRendering || this.Scene is null || this.CustomPath is not { } path || this.renderCts is not { } cts)
+        {
+            return;
+        }
+
+        this.playing = true;
+        var ct = cts.Token;
+        try
+        {
+            var frame = await this.previewRenderer.PlaySceneAsync(elapsed, ct);
+            var zoomId = this.ZoomedWindowId;
+            PreviewImage? zoomResult = null;
+            if (zoomId is not null && !ct.IsCancellationRequested)
+            {
+                zoomResult = await this.previewRenderer.RenderAsync(path, zoomId, this.Current, this.WindowOptions.Selection, ct);
+            }
+
+            if (ct.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (frame is not null)
+            {
+                var oldScene = this.Scene;
+                this.Scene = ToBitmap(frame);
+                oldScene?.Dispose();
+            }
+
+            this.ShowZoom(zoomId, zoomResult);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                this.renderError = ex.Message;
+                this.RefreshError();
+            }
+        }
+        finally
+        {
+            this.playing = false;
+        }
+    }
+
+    private void ShowZoom(string? windowId, PreviewImage? image)
+    {
+        if (image is null || this.ZoomedWindowId != windowId)
+        {
+            return;
+        }
+
+        var old = this.ZoomedPreview;
+        this.ZoomedPreview = ToBitmap(image.PngBytes);
+        old?.Dispose();
+    }
+
+    private static WriteableBitmap ToBitmap(SceneFrame frame)
+    {
+        var bitmap = new WriteableBitmap(new PixelSize(frame.Width, frame.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var target = bitmap.Lock();
+        var rowBytes = frame.Width * 4;
+        for (var row = 0; row < frame.Height; row++)
+        {
+            Marshal.Copy(frame.PremultipliedBgra, row * rowBytes, target.Address + (row * target.RowBytes), rowBytes);
+        }
+
+        return bitmap;
     }
 
     private static Bitmap ToBitmap(byte[] pngBytes)

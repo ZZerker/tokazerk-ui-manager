@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
 using TokaZerkUIConfig.Domain;
@@ -15,6 +16,8 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly Simulation simulation = new(PreviewValues.Samples);
+    private readonly List<DrawnWindow> sceneWindows = [];
 
     private string? cachedPath;
     private Package? package;
@@ -63,10 +66,7 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
                 () =>
                 {
                     var context = this.PrepareContext(Path.GetFullPath(customPath), fonts, variants);
-                    using var scene = new SKBitmap(SceneLayout.WIDTH, SceneLayout.HEIGHT);
-                    using var canvas = new SKCanvas(scene);
-                    canvas.Clear(SKColors.Transparent);
-
+                    this.ClearScene();
                     var bounds = new List<SceneWindowBounds>();
                     var failures = 0;
 
@@ -74,6 +74,7 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
                     {
                         if (ct.IsCancellationRequested)
                         {
+                            this.ClearScene();
                             return null;
                         }
 
@@ -83,14 +84,14 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
                             continue;
                         }
 
-                        using var rendered = RenderPlacedWindow(context, window, placed);
-                        canvas.DrawBitmap(rendered.Bitmap, placed.X, placed.Y);
+                        var rendered = RenderPlacedWindow(context, window, placed);
+                        this.sceneWindows.Add(new DrawnWindow(window, placed, PreviewValues.FindAdapters(window.Node), rendered));
                         var usedFonts = WindowFonts.Find(context.Package, window.Node);
                         bounds.Add(new SceneWindowBounds(placed.WindowId, placed.X, placed.Y, rendered.Bitmap.Width, rendered.Bitmap.Height, usedFonts));
                         failures += rendered.Failures.Count;
                     }
 
-                    canvas.Flush();
+                    using var scene = this.ComposeScene();
                     using var image = SKImage.FromBitmap(scene);
                     using var data = image.Encode(SKEncodedImageFormat.Png, 100);
                     return new ScenePreview(data.ToArray(), scene.Width, scene.Height, bounds, failures);
@@ -104,6 +105,67 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         {
             this.gate.Release();
         }
+    }
+
+    public async Task<SceneFrame?> PlaySceneAsync(TimeSpan elapsed, CancellationToken ct)
+    {
+        await this.gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => this.PlayScene(elapsed), ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            this.gate.Release();
+        }
+    }
+
+    private SceneFrame? PlayScene(TimeSpan elapsed)
+    {
+        if (this.context is null || this.sceneWindows.Count == 0)
+        {
+            return null;
+        }
+
+        var changed = this.simulation.Step(elapsed.TotalSeconds);
+        this.context.Reference = this.simulation.Apply();
+
+        var redrawn = false;
+        for (var i = 0; i < this.sceneWindows.Count; i++)
+        {
+            var drawn = this.sceneWindows[i];
+            if (!drawn.Adapters.Overlaps(changed))
+            {
+                continue;
+            }
+
+            var picture = RenderPlacedWindow(this.context, drawn.Window, drawn.Placed);
+            drawn.Picture.Dispose();
+            this.sceneWindows[i] = drawn with { Picture = picture };
+            redrawn = true;
+        }
+
+        if (!redrawn)
+        {
+            return null;
+        }
+
+        using var scene = this.ComposeScene();
+        return new SceneFrame(scene.Bytes, scene.Width, scene.Height);
+    }
+
+    private SKBitmap ComposeScene()
+    {
+        var scene = new SKBitmap(new SKImageInfo(SceneLayout.WIDTH, SceneLayout.HEIGHT, SKColorType.Bgra8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(scene);
+        canvas.Clear(SKColors.Transparent);
+        foreach (var drawn in this.sceneWindows)
+        {
+            canvas.DrawBitmap(drawn.Picture.Bitmap, drawn.Placed.X, drawn.Placed.Y);
+        }
+
+        canvas.Flush();
+        return scene;
     }
 
     public void Invalidate()
@@ -125,8 +187,19 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
         this.gate.Dispose();
     }
 
+    private void ClearScene()
+    {
+        foreach (var drawn in this.sceneWindows)
+        {
+            drawn.Picture.Dispose();
+        }
+
+        this.sceneWindows.Clear();
+    }
+
     private void Clear()
     {
+        this.ClearScene();
         this.context?.Dispose();
         this.context = null;
         this.package = null;
@@ -145,10 +218,12 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
 
         if (this.context is null || this.shownVariants != variants)
         {
+            this.ClearScene();
             this.context?.Dispose();
             this.context = null;
             PreviewPackage.ApplyVariants(this.package, customPath, variants);
             this.context = PreviewPackage.CreateContext(this.package);
+            this.context.Reference = this.simulation.Apply();
             this.shownVariants = variants;
         }
 
@@ -221,4 +296,6 @@ public sealed class ForgePreviewRenderer : IUiPreviewRenderer, IDisposable
     {
         return string.Equals(alignment?.Element(flag)?.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
     }
+
+    private sealed record DrawnWindow(WindowDef Window, SceneWindow Placed, IReadOnlySet<string> Adapters, RenderedWindow Picture);
 }

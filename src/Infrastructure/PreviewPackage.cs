@@ -9,8 +9,6 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 internal static class PreviewPackage
 {
-    private const string HALF_TYPED_MESSAGE = "GUILD: anyone up for a group at the mile ga|";
-
     private static readonly IReadOnlyList<string> SkippedFolders = [MapsFolder.NAME, "Options", "tokazerk_config"];
 
     private static readonly IReadOnlyList<string> InterfaceFolders = ["atlantis", "isles", MapsFolder.NAME];
@@ -30,15 +28,13 @@ internal static class PreviewPackage
 
     public static RenderContext CreateContext(Package package)
     {
-        var context = new RenderContext(package, new RenderOptions { MarkMissing = false, ShowEditorHints = false });
+        var context = new RenderContext(package, new RenderOptions { MarkMissing = false, ShowEditorHints = false }, PreviewValues.Samples);
         foreach (var path in package.Textures.Values)
         {
             // Skia copies a mutable bitmap for every tile it draws, which takes gigabytes for backgrounds with 1 px tiles.
             context.Textures.Load(path)?.SetImmutable();
         }
 
-        var typed = new Dictionary<string, string> { ["chat_entry"] = HALF_TYPED_MESSAGE };
-        context.Reference = context.Reference.With(typed, null, typed);
         return context;
     }
 

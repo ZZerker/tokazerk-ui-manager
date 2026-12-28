@@ -12,6 +12,7 @@ using DaocUiForge.Core.Reference;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
 using TokaZerkUIConfig.App.ViewModels;
+using TokaZerkUIConfig.Infrastructure;
 
 namespace TokaZerkUIConfig.App.GameView;
 
@@ -49,11 +50,11 @@ public sealed partial class GameViewControl : UserControl
     private readonly Button fullScreen;
     private readonly DockPanel view;
 
-    private readonly Simulation simulation = new(ReferenceData.Default);
+    private readonly Simulation simulation = new(PreviewValues.Samples);
     private readonly DispatcherTimer playing = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     /// <summary>The adapters each window names.</summary>
-    private readonly Dictionary<WindowDef, HashSet<string>> adapters = new();
+    private readonly Dictionary<WindowDef, IReadOnlySet<string>> adapters = new();
 
     // Set by the first Replace, before anything can be drawn or clicked.
     private GameViewModel model = null!;
@@ -446,9 +447,7 @@ public sealed partial class GameViewControl : UserControl
 
         if (!this.adapters.TryGetValue(def, out var names))
         {
-            this.adapters[def] = names = def.Node.Descendants()
-                .Where(n => !n.HasElements && n.Name.LocalName.Contains("Adapter", StringComparison.OrdinalIgnoreCase))
-                .Select(n => n.Value.Trim().ToLowerInvariant()).ToHashSet();
+            this.adapters[def] = names = PreviewValues.FindAdapters(def.Node);
         }
 
         return names.Overlaps(changed);

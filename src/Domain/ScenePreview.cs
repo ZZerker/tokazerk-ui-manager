@@ -8,3 +8,5 @@ public sealed record ScenePreview(
     int Height,
     IReadOnlyList<SceneWindowBounds> Windows,
     int FailureCount);
+
+public sealed record SceneFrame(byte[] PremultipliedBgra, int Width, int Height);

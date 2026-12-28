@@ -106,6 +106,27 @@ public class ForgePreviewRendererTests
     }
 
     [RealPackageFact]
+    public async Task PlaySceneAsync_ValuesMoveOnAndStayAfterAFontChange()
+    {
+        var path = RealPackageLocator.ResolvePath();
+        using var renderer = new ForgePreviewRenderer();
+        Assert.Null(await renderer.PlaySceneAsync(TimeSpan.FromSeconds(1), CancellationToken.None));
+
+        var start = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
+        var first = await renderer.PlaySceneAsync(TimeSpan.FromSeconds(12), CancellationToken.None);
+        var second = await renderer.PlaySceneAsync(TimeSpan.FromSeconds(3), CancellationToken.None);
+        var again = await renderer.RenderSceneAsync(path, FontSettings.Default, new VariantSelection(), CancellationToken.None);
+
+        Assert.Equal(SceneLayout.WIDTH * SceneLayout.HEIGHT * 4, first!.PremultipliedBgra.Length);
+        Assert.NotEqual(first.PremultipliedBgra, second!.PremultipliedBgra);
+        Assert.NotEqual(start.PngBytes, again.PngBytes);
+        using var restored = SKBitmap.Decode(again.PngBytes, new SKImageInfo(again.Width, again.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        Assert.Equal(CountPainted(second.PremultipliedBgra), CountPainted(restored.Bytes));
+    }
+
+    private static int CountPainted(byte[] bgra) => Enumerable.Range(0, bgra.Length / 4).Count(pixel => bgra[(pixel * 4) + 3] != 0);
+
+    [RealPackageFact]
     public async Task RenderSceneAsync_FontTierChanged_ProducesDifferentPng()
     {
         var path = RealPackageLocator.ResolvePath();
