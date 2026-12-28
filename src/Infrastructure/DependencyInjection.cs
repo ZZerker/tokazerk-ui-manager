@@ -24,7 +24,6 @@ public static class DependencyInjection
         services.AddSingleton<IInstallGuard>(provider => new InstallGuard(provider.GetRequiredService<IFileSystem>()));
         services.AddSingleton<IToolLog, FileToolLog>();
         services.AddSingleton<IUiArchiveStore, ZipUiArchiveStore>();
-        services.AddSingleton<IUiPreviewRenderer, ForgePreviewRenderer>();
         services.AddSingleton<GameViewLoader>();
         services.AddSingleton<IMapThumbnailSource, DdsThumbnailSource>();
         services.AddSingleton<IMapPackStore, ZipMapPackStore>();

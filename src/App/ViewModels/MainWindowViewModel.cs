@@ -11,7 +11,6 @@ public partial class MainWindowViewModel(
     InstallViewModel install,
     MapsViewModel maps,
     FontsViewModel fonts,
-    GameViewModel gameView,
     WindowsViewModel windows,
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
@@ -74,7 +73,7 @@ public partial class MainWindowViewModel(
 
     public InstallViewModel Install => install;
 
-    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, gameView];
+    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts];
 
     private ServerKind SelectedServer => install.SelectedInstall?.Server ?? ServerKind.Unknown;
 
@@ -437,7 +436,6 @@ public partial class MainWindowViewModel(
         windows.Load(state, this.SelectedServer);
         windows.IsEnabled = true;
         fonts.IsEnabled = true;
-        gameView.IsEnabled = true;
         fonts.Load(customPath, state);
         this.LockedText = LOADING_TEXT;
         this.StatusText = customPath;
@@ -459,7 +457,6 @@ public partial class MainWindowViewModel(
     {
         maps.IsEnabled = false;
         fonts.IsEnabled = false;
-        gameView.IsEnabled = false;
         windows.IsEnabled = false;
         this.HasUnsavedChanges = false;
         this.Selected = install;

@@ -1,15 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:TokaZerkUIConfig.App.ViewModels"
+             xmlns:game="using:TokaZerkUIConfig.App.GameView"
              x:Class="TokaZerkUIConfig.App.Views.FontsView"
              x:DataType="vm:FontsViewModel">
   <UserControl.Styles>
     <Style Selector="TextBlock.error">
       <Setter Property="Foreground" Value="#E06C6C" />
-    </Style>
-    <Style Selector="ItemsControl.fontLabels > ContentPresenter" x:DataType="vm:WindowFontLabel">
-      <Setter Property="Canvas.Left" Value="{Binding X}" />
-      <Setter Property="Canvas.Top" Value="{Binding Y}" />
     </Style>
   </UserControl.Styles>
 
@@ -102,84 +99,9 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Grid Grid.Column="1" Margin="8,0,0,0">
-      <Viewbox Stretch="Uniform" VerticalAlignment="Top">
-        <Grid x:Name="SceneHost"
-              Width="{Binding SceneWidth}"
-              Height="{Binding SceneHeight}"
-              PointerPressed="OnScenePointerPressed">
-          <Border Background="{DynamicResource GroundBrush}" />
-          <Image Source="{Binding SceneBackground}"
-                 IsVisible="{Binding SceneBackground, Converter={x:Static ObjectConverters.IsNotNull}}"
-                 Stretch="Fill" />
-          <Image Source="{Binding Scene}"
-                 Stretch="None"
-                 HorizontalAlignment="Left"
-                 VerticalAlignment="Top" />
-          <ItemsControl Classes="fontLabels"
-                        ItemsSource="{Binding FontLabels}"
-                        IsVisible="{Binding #FontArea.IsPointerOver}"
-                        IsHitTestVisible="False">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <Canvas />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:WindowFontLabel">
-                <Border Width="{Binding Width}"
-                        Height="{Binding Height}"
-                        Background="#B0101010"
-                        BorderBrush="{StaticResource AccentBrush}"
-                        BorderThickness="1">
-                  <TextBlock Text="{Binding Text}"
-                             FontSize="16"
-                             FontWeight="Bold"
-                             Foreground="White"
-                             TextAlignment="Center"
-                             TextWrapping="Wrap"
-                             HorizontalAlignment="Center"
-                             VerticalAlignment="Center" />
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </Grid>
-      </Viewbox>
-
-      <Border IsVisible="{Binding IsZoomed}"
-              Background="{DynamicResource GroundBrush}"
-              BorderBrush="{DynamicResource HairlineBrush}"
-              BorderThickness="1">
-        <Grid RowDefinitions="Auto,*">
-          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-            <TextBlock Grid.Column="0"
-                       Text="{Binding ZoomedLabel}"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       VerticalAlignment="Center" />
-            <Button Grid.Column="1"
-                    Content="Close"
-                    Click="OnCloseZoomClick" />
-          </Grid>
-          <ScrollViewer Grid.Row="1"
-                        HorizontalScrollBarVisibility="Auto"
-                        VerticalScrollBarVisibility="Auto">
-            <Image Source="{Binding ZoomedPreview}"
-                   Stretch="None"
-                   HorizontalAlignment="Left"
-                   VerticalAlignment="Top"
-                   RenderOptions.BitmapInterpolationMode="None"
-                   PointerPressed="OnZoomedImagePointerPressed" />
-          </ScrollViewer>
-        </Grid>
-      </Border>
-
-      <TextBlock Text="Rendering..."
-                 IsVisible="{Binding IsRendering}"
-                 Foreground="{DynamicResource TextSecondaryBrush}"
-                 FontSize="11"
-                 HorizontalAlignment="Right"
-                 VerticalAlignment="Bottom" />
-    </Grid>
+    <game:GameViewControl Grid.Column="1"
+                          Margin="8,0,0,0"
+                          DataContext="{Binding GameView}"
+                          ShowsFonts="{Binding #FontArea.IsPointerOver}" />
   </Grid>
 </UserControl>

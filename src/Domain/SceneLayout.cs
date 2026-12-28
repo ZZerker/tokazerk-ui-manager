@@ -6,9 +6,6 @@ public sealed record ScenePlayer(int X, int Y);
 
 public static class SceneLayout
 {
-    public const int WIDTH = 1920;
-    public const int HEIGHT = 1080;
-
     private const string NEW_SUMMARY = "new_summary_window";
     private const int OLD_FRONTIERS_EXTRA_WIDTH = 36;
 

@@ -351,7 +351,6 @@ public sealed class InstallFlowTests : IDisposable
             mapPacks,
             new ApplyMapPack(this.releases, archiveStore, mapPacks, settings),
             new ApplyWarMaps(this.releases, archiveStore, new ZipWarMapStore(this.fileSystem), settings),
-            new FakePreview(),
             this.log);
     }
 
@@ -469,20 +468,5 @@ public sealed class InstallFlowTests : IDisposable
         public string? FilePath => null;
 
         public void Write(string message) => this.Text += message + Environment.NewLine;
-    }
-
-    private sealed class FakePreview : IUiPreviewRenderer
-    {
-        public Task<PreviewImage> RenderAsync(string customPath, string windowId, FontSettings settings, VariantSelection variants, CancellationToken ct) =>
-            throw new NotSupportedException();
-
-        public Task<ScenePreview> RenderSceneAsync(string customPath, FontSettings fonts, VariantSelection variants, CancellationToken ct) =>
-            throw new NotSupportedException();
-
-        public Task<SceneFrame?> PlaySceneAsync(TimeSpan elapsed, CancellationToken ct) => throw new NotSupportedException();
-
-        public void Invalidate()
-        {
-        }
     }
 }

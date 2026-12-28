@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -197,7 +199,37 @@ public sealed partial class GameViewControl
                     context.DrawImage(tip.Image, new Rect(tip.Box.Size), tip.Box);
                 }
             }
+
+            if (this.host.ShowsFonts)
+            {
+                foreach (var item in this.items)
+                {
+                    this.DrawFonts(context, item);
+                }
+            }
         }
+
+        private void DrawFonts(DrawingContext context, Item item)
+        {
+            string fonts = this.host.FontsOf(item.Def);
+            if (fonts.Length == 0)
+            {
+                return;
+            }
+
+            var typeface = new Typeface(TextElement.GetFontFamily(this), FontStyle.Normal, FontWeight.Bold);
+            var text = new FormattedText(fonts, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 16, Brushes.White)
+            {
+                MaxTextWidth = item.Box.Width,
+                TextAlignment = TextAlignment.Center,
+            };
+            context.DrawRectangle(FontLabelBackground, FontLabelBorder, item.Box.Deflate(0.5));
+            context.DrawText(text, new Point(item.Box.X, item.Box.Center.Y - text.Height / 2));
+        }
+
+        private static readonly IBrush FontLabelBackground = new SolidColorBrush(Color.Parse("#B0101010"));
+
+        private static readonly IPen FontLabelBorder = new Pen(new SolidColorBrush(Color.Parse("#38A59D")));
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {

@@ -15,7 +15,6 @@ public sealed class InstallUi(
     IMapPackStore mapPackStore,
     ApplyMapPack applyMapPack,
     ApplyWarMaps applyWarMaps,
-    IUiPreviewRenderer previewRenderer,
     IToolLog log)
 {
     public async Task<InstallResult> ExecuteAsync(UiInstall install, ReleaseInfo release, bool withoutNewMaps, IProgress<InstallProgress>? progress, CancellationToken ct)
@@ -225,7 +224,6 @@ public sealed class InstallUi(
         ct.ThrowIfCancellationRequested();
         progress?.Report(new InstallProgress(InstallStep.Replacing));
         await archiveStore.SwapAsync(staging, customPath).ConfigureAwait(false);
-        previewRenderer.Invalidate();
 
         if (backupPath is not null && installed.Kind == InstalledUiKind.TokaZerk)
         {

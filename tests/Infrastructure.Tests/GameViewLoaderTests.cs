@@ -1,0 +1,126 @@
+using DaocUiForge.Core.Render;
+using SkiaSharp;
+using TokaZerkUIConfig.Domain;
+using TokaZerkUIConfig.Infrastructure;
+using Xunit;
+
+namespace TokaZerkUIConfig.Infrastructure.Tests;
+
+internal static class RealPackageLocator
+{
+    public static string ResolvePath()
+    {
+        var fromEnv = Environment.GetEnvironmentVariable("TOKAZERK_UI_PACKAGE");
+        return string.IsNullOrEmpty(fromEnv) ? @"D:\PrivatProjects\TokaZerk_UI_Projects\tokajerui-refactor" : fromEnv;
+    }
+
+    public static bool IsAvailable()
+    {
+        return File.Exists(Path.Combine(ResolvePath(), "assets.xml"));
+    }
+}
+
+public sealed class RealPackageFactAttribute : FactAttribute
+{
+    public RealPackageFactAttribute()
+    {
+        if (!RealPackageLocator.IsAvailable())
+        {
+            this.Skip = "Set TOKAZERK_UI_PACKAGE to a TokaZerk UI folder";
+        }
+    }
+}
+
+public sealed class RealPackageTheoryAttribute : TheoryAttribute
+{
+    public RealPackageTheoryAttribute()
+    {
+        if (!RealPackageLocator.IsAvailable())
+        {
+            this.Skip = "Set TOKAZERK_UI_PACKAGE to a TokaZerk UI folder";
+        }
+    }
+}
+
+public class GameViewLoaderTests
+{
+    private readonly GameViewLoader loader = new();
+
+    [RealPackageTheory]
+    [InlineData("stats_group", FontTier.Small, 10, 14)]
+    [InlineData("custom15_window", FontTier.Large, 12, 16)]
+    public async Task ApplyFonts_TierChanged_LooksDifferentWithoutLoadingAgain(string windowId, FontTier tier, int firstPx, int secondPx)
+    {
+        using var context = await this.LoadAsync(new VariantSelection());
+
+        this.loader.ApplyFonts(context, FontSettings.Default.With(tier, firstPx));
+        var first = Draw(context, windowId);
+        this.loader.ApplyFonts(context, FontSettings.Default.With(tier, secondPx));
+
+        Assert.NotEqual(first, Draw(context, windowId));
+    }
+
+    [RealPackageTheory]
+    [InlineData("chat", FontTier.Small, FontTier.Large)]
+    [InlineData("performance", FontTier.Small)]
+    [InlineData("custom2_window", FontTier.Large)]
+    public async Task WindowFonts_Find_ReportsTheFontsOfAWindow(string windowId, params FontTier[] expected)
+    {
+        using var context = await this.LoadAsync(new VariantSelection());
+
+        Assert.Equal(expected, WindowFonts.Find(context.Package, Find(context, windowId).Node));
+    }
+
+    [RealPackageTheory]
+    [InlineData(VariantChoice.DEFAULT_ID)]
+    [InlineData(VariantTable.OLD_FRONTIERS_ID)]
+    public async Task LoadAsync_PointerChanged_ShowsThePlayerOnTheWarMap(string warMap)
+    {
+        var selection = new VariantSelection().With(VariantKind.WarMap, warMap);
+        using var pink = await this.LoadAsync(selection);
+        using var red = await this.LoadAsync(selection.With(VariantKind.MapPointer, VariantTable.RED_POINTER_ID));
+
+        Assert.NotEqual(PlayerPixels(pink), PlayerPixels(red));
+    }
+
+    [RealPackageFact]
+    public async Task LoadAsync_EveryWindowChoice_LooksDifferentFromTheDefault()
+    {
+        using var defaults = await this.LoadAsync(new VariantSelection());
+        var original = DrawLayout(defaults);
+
+        foreach (var variant in VariantTable.All)
+        {
+            foreach (var choice in variant.Choices.Where(c => c.Id != VariantChoice.DEFAULT_ID))
+            {
+                using var changed = await this.LoadAsync(new VariantSelection().With(variant.Kind, choice.Id));
+                Assert.False(original.SequenceEqual(DrawLayout(changed)), $"{variant.Label}: {choice.Label} looks like the default");
+            }
+        }
+    }
+
+    private Task<RenderContext> LoadAsync(VariantSelection variants) =>
+        this.loader.LoadAsync(RealPackageLocator.ResolvePath(), FontSettings.Default, variants, CancellationToken.None);
+
+    private static DaocUiForge.Core.Model.WindowDef Find(RenderContext context, string windowId) =>
+        context.Package.Windows.Single(window => window.Id.Equals(windowId, StringComparison.OrdinalIgnoreCase));
+
+    private static byte[] Draw(RenderContext context, string windowId)
+    {
+        using var rendered = WindowRenderer.Render(context, Find(context, windowId));
+        Assert.Empty(rendered.Failures);
+        return rendered.Bitmap.Bytes;
+    }
+
+    private static byte[] DrawLayout(RenderContext context) =>
+        [.. SceneLayout.Windows.SelectMany(placed => Draw(context, placed.WindowId))];
+
+    private static SKColor[] PlayerPixels(RenderContext context)
+    {
+        var placed = SceneLayout.Windows.Single(window => window.Player is not null);
+        using var rendered = WindowRenderer.Render(context, Find(context, placed.WindowId));
+        return Enumerable.Range(0, 19 * 19)
+            .Select(i => rendered.Bitmap.GetPixel(placed.Player!.X + i % 19, placed.Player.Y + i / 19))
+            .ToArray();
+    }
+}

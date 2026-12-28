@@ -145,24 +145,6 @@ internal sealed class StubUiArchiveStore : IUiArchiveStore
     public void PruneOwnBackups(string customPath, string newestBackupPath) => throw new NotSupportedException();
 }
 
-internal sealed class StubPreviewRenderer : IUiPreviewRenderer
-{
-    public int InvalidateCalls { get; private set; }
-
-    public Task<PreviewImage> RenderAsync(string customPath, string windowId, FontSettings settings, VariantSelection variants, CancellationToken ct) =>
-        throw new NotSupportedException();
-
-    public Task<ScenePreview> RenderSceneAsync(string customPath, FontSettings fonts, VariantSelection variants, CancellationToken ct) =>
-        throw new NotSupportedException();
-
-    public Task<SceneFrame?> PlaySceneAsync(TimeSpan elapsed, CancellationToken ct) => throw new NotSupportedException();
-
-    public void Invalidate()
-    {
-        this.InvalidateCalls++;
-    }
-}
-
 internal sealed class StubBackupStore : IBackupStore
 {
     public bool Cleared { get; private set; }

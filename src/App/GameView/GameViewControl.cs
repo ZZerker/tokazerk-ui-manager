@@ -12,6 +12,7 @@ using DaocUiForge.Core.Reference;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
 using TokaZerkUIConfig.App.ViewModels;
+using TokaZerkUIConfig.Domain;
 using TokaZerkUIConfig.Infrastructure;
 
 namespace TokaZerkUIConfig.App.GameView;
@@ -32,6 +33,7 @@ public sealed partial class GameViewControl : UserControl
     /// <summary>The backdrops, and the region whose zones the map window then lists.</summary>
     private static readonly IReadOnlyList<(string Name, string? File, int MapRegion)> Scenes =
     [
+        ("Village", "scene_background.jpg", 1),
         ("Albion", "albion.jpg", 1),
         ("Midgard", "midgard.jpg", 100),
         ("Hibernia", "hibernia.jpg", 200),
@@ -49,12 +51,25 @@ public sealed partial class GameViewControl : UserControl
     private readonly Border bar;
     private readonly Button fullScreen;
     private readonly DockPanel view;
+    private readonly Viewbox screen;
+
+    public static readonly StyledProperty<bool> ShowsFontsProperty =
+        AvaloniaProperty.Register<GameViewControl, bool>(nameof(ShowsFonts));
+
+    /// <summary>Write the fonts of every open window over it.</summary>
+    public bool ShowsFonts
+    {
+        get => GetValue(ShowsFontsProperty);
+        set => SetValue(ShowsFontsProperty, value);
+    }
 
     private readonly Simulation simulation = new(PreviewValues.Samples);
     private readonly DispatcherTimer playing = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     /// <summary>The adapters each window names.</summary>
     private readonly Dictionary<WindowDef, IReadOnlySet<string>> adapters = new();
+
+    private readonly Dictionary<WindowDef, IReadOnlyList<FontTier>> fonts = new();
 
     // Set by the first Replace, before anything can be drawn or clicked.
     private GameViewModel model = null!;
@@ -125,17 +140,16 @@ public sealed partial class GameViewControl : UserControl
             Padding = new Thickness(10, 6),
             Child = new DockPanel { Children = { buttons, this.status } },
         };
-        DockPanel.SetDock(this.bar, Dock.Bottom);
+        DockPanel.SetDock(this.bar, Dock.Top);
 
-        this.view = new DockPanel
+        this.screen = new Viewbox
         {
-            Background = Brushes.Black,
-            Children =
-            {
-                this.bar,
-                new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = this.stage },
-            },
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = this.stage,
         };
+        this.view = new DockPanel { Background = Brushes.Transparent, Children = { this.bar, this.screen } };
 
         this.view.KeyDown += OnKey;
         this.view.TextInput += (_, e) =>
@@ -164,7 +178,17 @@ public sealed partial class GameViewControl : UserControl
 
         this.model = gameView;
         this.model.Changed += OnModelChanged;
+        this.model.FontsChanged += OnFontsChanged;
         _ = LoadAsync(0);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ShowsFontsProperty)
+        {
+            this.stage.InvalidateVisual();
+        }
     }
 
     private void Stop()
@@ -175,6 +199,7 @@ public sealed partial class GameViewControl : UserControl
         }
 
         this.model.Changed -= OnModelChanged;
+        this.model.FontsChanged -= OnFontsChanged;
         this.reload?.Cancel();
         this.playing.Stop();
         this.fullScreenWindow?.Close();
@@ -205,7 +230,7 @@ public sealed partial class GameViewControl : UserControl
         var rows = new StackPanel();
         var filter = new TextBox { Watermark = "Search" };
 
-        foreach (var window in this.pkg.Windows.OrderBy(w => w.Id, StringComparer.OrdinalIgnoreCase))
+        foreach (var window in this.pkg.Windows.Concat(ClientBars.Quickbars).Append(ClientBars.Effects).OrderBy(w => w.Id, StringComparer.OrdinalIgnoreCase))
         {
             var row = new CheckBox { Content = new TextBlock { Text = window.Id }, Tag = window.Id, IsChecked = this.model.Stack.Contains(window.Id) };
             row.Click += (_, _) =>
@@ -275,6 +300,7 @@ public sealed partial class GameViewControl : UserControl
             window.Content = null;
             this.fullScreenWindow = null;
             this.fullScreen.Content = "Full screen";
+            this.screen.VerticalAlignment = VerticalAlignment.Top;
             if (this.ctx is not null)
             {
                 this.Content = this.view;
@@ -285,6 +311,7 @@ public sealed partial class GameViewControl : UserControl
 
         this.fullScreenWindow = window;
         this.fullScreen.Content = "Leave full screen";
+        this.screen.VerticalAlignment = VerticalAlignment.Center;
         this.Content = null;
         window.Content = this.view;
         if (TopLevel.GetTopLevel(this) is Window owner)
@@ -313,6 +340,17 @@ public sealed partial class GameViewControl : UserControl
     // Several options often change at once.
     private void OnModelChanged(object? sender, EventArgs e) => _ = LoadAsync(RELOAD_DEBOUNCE_MS);
 
+    private void OnFontsChanged(object? sender, EventArgs e)
+    {
+        if (this.ctx is null)
+        {
+            return;
+        }
+
+        this.model.ApplyFonts(this.ctx);
+        Refill();
+    }
+
     private async Task LoadAsync(int delayMs)
     {
         this.reload?.Cancel();
@@ -331,14 +369,17 @@ public sealed partial class GameViewControl : UserControl
         try
         {
             await Task.Delay(delayMs, loading.Token);
-            var loaded = await this.model.LoadAsync(loading.Token);
+            var variants = this.model.Variants;
+            var loaded = await this.model.LoadAsync(variants, loading.Token);
             if (loading.IsCancellationRequested)
             {
                 loaded.Dispose();
                 return;
             }
 
-            Replace(loaded);
+            // The sizes can have changed while it was loading.
+            this.model.ApplyFonts(loaded);
+            Replace(loaded, variants);
             ShowStatus(null);
         }
         catch (OperationCanceledException)
@@ -363,15 +404,17 @@ public sealed partial class GameViewControl : UserControl
     }
 
     /// <summary>The same windows in the same places, drawn from the newly loaded UI.</summary>
-    private void Replace(RenderContext loaded)
+    private void Replace(RenderContext loaded, VariantSelection variants)
     {
         var old = this.ctx;
         this.ctx = loaded;
         this.pkg = loaded.Package;
         loaded.Reference = this.simulation.Apply();
         this.adapters.Clear();
+        this.fonts.Clear();
         this.chatLine = null;
         this.stage.CloseContext();
+        MoveWindowsOfOtherVariants(variants);
 
         if (old is not null)
         {
@@ -403,7 +446,6 @@ public sealed partial class GameViewControl : UserControl
         }
 
         Play(true);
-        this.stage.Focus();
     }
 
     private void Play(bool on)
@@ -453,11 +495,57 @@ public sealed partial class GameViewControl : UserControl
         return names.Overlaps(changed);
     }
 
-    /// <summary>The reference arrangement, or the main menu when the package has none of it.</summary>
+    private string FontsOf(WindowDef def)
+    {
+        if (!this.fonts.TryGetValue(def, out var tiers))
+        {
+            this.fonts[def] = tiers = WindowFonts.Find(this.pkg, def.Node);
+        }
+
+        var sizes = this.model.Fonts;
+        return string.Join(", ", tiers.Select(tier => $"{tier}\u00A0{sizes.Get(tier)}"));
+    }
+
+    /// <summary>Some windows have another place when another version of them is chosen.</summary>
+    private void MoveWindowsOfOtherVariants(VariantSelection variants)
+    {
+        PlaceOpenWindows(SceneLayout.For(variants).Except(SceneLayout.For(this.model.ArrangedVariants)));
+        this.model.ArrangedVariants = variants;
+    }
+
+    /// <summary>The layout names the corner of the picture, which can reach beyond the window.</summary>
+    private void PlaceOpenWindows(IEnumerable<SceneWindow> windows)
+    {
+        foreach (var placed in windows)
+        {
+            if (this.model.Stack.Find(placed.WindowId) is { } entry && Find(placed.WindowId) is { } def)
+            {
+                var picture = Draw(def, entry, null, false);
+                picture.Image.Dispose();
+                entry.Position = new Point(placed.X, placed.Y) + picture.Origin;
+            }
+        }
+    }
+
+    /// <summary>The windows of the options in their places. All others open where the client has them.</summary>
+    private IEnumerable<ScreenLayout.Place> Places()
+    {
+        var scene = SceneLayout.For(this.model.ArrangedVariants).ToList();
+        var others = ScreenLayout.Default(this.pkg, SCREEN_WIDTH, SCREEN_HEIGHT)
+            .Where(place => !scene.Any(window => window.WindowId.Equals(place.WindowId, StringComparison.OrdinalIgnoreCase)))
+            .Select(place => place with { Open = false });
+        return others.Concat(scene.Select(window => new ScreenLayout.Place(
+            window.WindowId, window.X, window.Y, true, window is { Width: { } width, Height: { } height } ? (width, height) : null, [])));
+    }
+
+    /// <summary>The arrangement of the options, or the main menu when the package has none of it.</summary>
     private void Arrange()
     {
         this.stage.CloseContext();
-        this.model.Stack.Arrange(ScreenLayout.Default(this.pkg, (int)ScreenArea.Width, (int)ScreenArea.Height));
+        this.model.Stack.Arrange(Places());
+        this.model.Stack.Prune(this.pkg);
+        PlaceOpenWindows(SceneLayout.For(this.model.ArrangedVariants));
+
         if (this.model.Stack.Count == 0)
         {
             Open(MAIN_MENU);

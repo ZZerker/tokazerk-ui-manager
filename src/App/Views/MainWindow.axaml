@@ -1,7 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TokaZerkUIConfig.App.ViewModels"
-        xmlns:game="using:TokaZerkUIConfig.App.GameView"
         xmlns:views="using:TokaZerkUIConfig.App.Views"
         x:Class="TokaZerkUIConfig.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -31,9 +30,6 @@
     </DataTemplate>
     <DataTemplate DataType="vm:FontsViewModel">
       <views:FontsView />
-    </DataTemplate>
-    <DataTemplate DataType="vm:GameViewModel">
-      <game:GameViewControl />
     </DataTemplate>
   </Window.DataTemplates>
 

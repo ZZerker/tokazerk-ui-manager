@@ -4,7 +4,7 @@ using TokaZerkUIConfig.Domain;
 
 namespace TokaZerkUIConfig.Infrastructure;
 
-internal static class WindowFonts
+public static class WindowFonts
 {
     private const string TEMPLATE_REFERENCE = "TemplateName";
     private const string CONTEXT_MENU_REFERENCE = "ContextTemplateName";
