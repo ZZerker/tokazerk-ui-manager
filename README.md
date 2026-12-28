@@ -8,7 +8,7 @@ Installs, updates and configures the [TokaZerk UI](https://github.com/tokajer/To
 
 The UI is made for **Eden**. You can also install it on **Blackthorn** and get the maps and the war map that fit there, but some windows and information may be wrong or missing.
 
-> The manager is in beta. Please report problems under [Issues](https://github.com/ZZerker/tokazerk-ui-manager/issues).
+> Please report problems under [Issues](https://github.com/ZZerker/tokazerk-ui-manager/issues).
 
 ## Quick start
 
@@ -35,8 +35,7 @@ chmod +x TokaZerkUIManager-linux-x64
 |---|---|
 | **Installation** | Install or update the UI, restore a previous UI, update the manager, include beta releases |
 | **Maps** | Zone maps in 256, 512 or 1024 px, with or without labels. War maps with or without zone names. On Blackthorn you only choose the size |
-| **Fonts & Windows** | Font sizes and other versions of some windows, with a preview (see below) |
-| **Game view** | Try your UI on a game screen: open and move windows, switch tabs, use the chat. It changes nothing in your game |
+| **Fonts & Windows** | Font sizes and other versions of some windows (see below). A game screen next to them shows every change at once: open and move windows, switch tabs, use the chat |
 
 Choose what you like and click **Apply**. Restart the game if it was open.
 
