@@ -27,7 +27,7 @@ public sealed class FileVariantStore(IFileSystem fileSystem, IBackupStore backup
             throw new FileNotFoundException($"The installed UI does not include \"{choice.Label}\" ({choice.SourceFolder}). Update the UI first.");
         }
 
-        foreach (var file in variant.TargetFiles)
+        foreach (var file in variant.AllFiles.Where(file => fileSystem.File.Exists(fileSystem.Path.Combine(sourceFolder, file))))
         {
             // A backup from before a manual UI update would bring old windows back, so every original replaces it.
             if (!VariantFiles.IsChoiceInstalled(fileSystem, customPath, variant, file))
@@ -41,7 +41,7 @@ public sealed class FileVariantStore(IFileSystem fileSystem, IBackupStore backup
 
     private async Task RestoreOriginalsAsync(string customPath, Variant variant, CancellationToken ct)
     {
-        foreach (var file in variant.TargetFiles)
+        foreach (var file in variant.AllFiles)
         {
             if (VariantFiles.IsChoiceInstalled(fileSystem, customPath, variant, file)
                 && !await backupStore.RestoreAsync(customPath, file, ct).ConfigureAwait(false))

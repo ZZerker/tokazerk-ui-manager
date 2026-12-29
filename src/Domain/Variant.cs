@@ -21,6 +21,10 @@ public sealed record VariantChoice(string Id, string Label, string? SourceFolder
 
 public sealed record Variant(VariantKind Kind, string Label, IReadOnlyList<string> TargetFiles, IReadOnlyList<VariantChoice> Choices)
 {
+    public IReadOnlyList<string> FourKFiles { get; init; } = [];
+
+    public IEnumerable<string> AllFiles => this.TargetFiles.Concat(this.FourKFiles);
+
     public VariantChoice Default => this.Choices.First(c => c.Id == VariantChoice.DEFAULT_ID);
 
     public bool Follows(VariantKind kind) => kind switch
@@ -113,7 +117,10 @@ public static class VariantTable
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Pink", null),
                 new VariantChoice(RED_POINTER_ID, "Red", "Options/MapPointer/red"),
                 new VariantChoice(CLASSIC_POINTER_ID, "Classic red drop", "Options/MapPointer/red_classic"),
-            ]),
+            ])
+        {
+            FourKFiles = ["assets/1x/tokazerk_map_pointer.tga"],
+        },
         new Variant(
             VariantKind.WarMap,
             "War map",

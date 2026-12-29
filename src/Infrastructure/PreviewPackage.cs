@@ -87,7 +87,7 @@ internal static class PreviewPackage
         foreach (var variant in VariantTable.All)
         {
             var choice = VariantTable.Resolve(variant, variants);
-            foreach (var file in variant.TargetFiles)
+            foreach (var file in variant.AllFiles)
             {
                 var sourcePath = ChoiceSourcePath(customPath, variant, choice, file);
                 sourcePath = File.Exists(sourcePath) ? sourcePath : Path.Combine(customPath, file);

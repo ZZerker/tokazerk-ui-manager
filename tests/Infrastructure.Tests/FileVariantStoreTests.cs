@@ -48,6 +48,34 @@ public class FileVariantStoreTests
         Assert.All(FloatingBars.TargetFiles, file => Assert.Equal($"round {file}", ReadText(fileSystem, $"custom/{file}")));
     }
 
+    [Theory]
+    [InlineData(true, "red small")]
+    [InlineData(false, "pink small")]
+    public async Task MapPointer_FourK_AlsoChangesTheSmallArrow_IfTheUiHasOne(bool hasSmallArrow, string expected)
+    {
+        const string ARROW = "assets/tokazerk/tokazerk_map_pointer.tga";
+        const string SMALL_ARROW = "assets/1x/tokazerk_map_pointer.tga";
+        var pointer = VariantTable.Get(VariantKind.MapPointer);
+        var red = pointer.Choices.Single(c => c.Id == VariantTable.RED_POINTER_ID);
+        var fileSystem = new MockFileSystem();
+        fileSystem.AddFile($"custom/{ARROW}", new MockFileData("pink"));
+        fileSystem.AddFile($"custom/{SMALL_ARROW}", new MockFileData("pink small"));
+        fileSystem.AddFile($"custom/{red.SourceFolder}/{ARROW}", new MockFileData("red"));
+        if (hasSmallArrow)
+        {
+            fileSystem.AddFile($"custom/{red.SourceFolder}/{SMALL_ARROW}", new MockFileData("red small"));
+        }
+
+        var store = CreateStore(fileSystem);
+        await store.ApplyAsync("custom", pointer, red, CancellationToken.None);
+        Assert.Equal("red", ReadText(fileSystem, $"custom/{ARROW}"));
+        Assert.Equal(expected, ReadText(fileSystem, $"custom/{SMALL_ARROW}"));
+
+        await store.ApplyAsync("custom", pointer, pointer.Default, CancellationToken.None);
+        Assert.Equal("pink", ReadText(fileSystem, $"custom/{ARROW}"));
+        Assert.Equal("pink small", ReadText(fileSystem, $"custom/{SMALL_ARROW}"));
+    }
+
     [Fact]
     public async Task FloatingBars_ManualUiUpdate_IsNotReplacedByAnOldBackup()
     {
