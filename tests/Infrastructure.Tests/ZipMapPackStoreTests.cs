@@ -151,11 +151,12 @@ public class ZipMapPackStoreTests : IDisposable
     [Theory]
     [InlineData(256, "small")]
     [InlineData(512, "large")]
-    [InlineData(1024, "large")]
+    [InlineData(1024, "xlarge")]
     public async Task MapWindowFitsTheMapSize(int size, string expected)
     {
         this.CreateMapWindow("small_maps", "small");
         this.CreateMapWindow("large_maps", "large");
+        this.CreateMapWindow("xlarge_maps", "xlarge");
         var target = Path.Combine(this.customPath, "map_window.xml");
         await File.WriteAllTextAsync(target, "old");
 

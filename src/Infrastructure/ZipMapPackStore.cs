@@ -10,7 +10,6 @@ public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
     private const string PACK_ROOT = "maps/";
     private const string BACKUP_FILE = "maps-backup.zip";
     private const string MAP_WINDOW_FILE = "map_window.xml";
-    private const int SMALL_MAP_SIZE = 256;
     private const string MAP_DATA_TAG = "v1.4.0";
     private const string MAP_DATA_RESOURCE = "map-data-v1.4.0.zip";
 
@@ -27,7 +26,13 @@ public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
 
     private void ApplyMapWindow(string customPath, MapPack pack)
     {
-        var folder = pack.Size == SMALL_MAP_SIZE ? "small_maps" : "large_maps";
+        var folder = pack.Size switch
+        {
+            256 => "small_maps",
+            512 => "large_maps",
+            1024 => "xlarge_maps",
+            _ => throw new ArgumentOutOfRangeException(nameof(pack), pack.Size, "There is no map window for this map size"),
+        };
         var source = fileSystem.Path.Combine(customPath, "Options", "MapWindow", folder, MAP_WINDOW_FILE);
 
         // Releases up to v2.0.0 have one window for all map sizes.
