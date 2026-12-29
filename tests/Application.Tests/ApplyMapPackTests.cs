@@ -28,6 +28,7 @@ public class ApplyMapPackTests
         Assert.True(result.Success);
         Assert.Empty(this.releaseSource.Filters);
         Assert.Empty(this.mapPackStore.Applied);
+        Assert.Equal([Pack], this.mapPackStore.MapWindows);
         Assert.Equal(Pack.Id, this.settingsRepository.Stored?.Variants.MapSize);
     }
 

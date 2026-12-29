@@ -184,6 +184,7 @@ public sealed class InstallUi(
         if (withoutNewMaps)
         {
             await archiveStore.CopyMapsAsync(install.CustomPath, staging, ct).ConfigureAwait(false);
+            await mapPackStore.ApplyMapWindowAsync(staging, pack, ct).ConfigureAwait(false);
             warnings.Add("The maps were not updated. Install again later to get them.");
             return;
         }

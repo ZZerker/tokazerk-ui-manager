@@ -178,6 +178,7 @@ internal sealed class StubWarMapStore : IWarMapStore
 internal sealed class StubMapPackStore : IMapPackStore
 {
     public List<string> Applied { get; } = [];
+    public List<MapPack> MapWindows { get; } = [];
     public InstalledMapPack? Installed { get; set; }
 
     public Task<InstalledMapPack?> ReadInstalledAsync(string customPath, CancellationToken ct) => Task.FromResult(this.Installed);
@@ -186,6 +187,12 @@ internal sealed class StubMapPackStore : IMapPackStore
     {
         this.Applied.Add(zipPath);
         this.Installed = pack;
+        return Task.CompletedTask;
+    }
+
+    public Task ApplyMapWindowAsync(string customPath, MapPack pack, CancellationToken ct)
+    {
+        this.MapWindows.Add(pack);
         return Task.CompletedTask;
     }
 

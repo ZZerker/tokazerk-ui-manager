@@ -51,6 +51,8 @@ public sealed class ApplyMapPack(
             await this.DownloadAsync(customPath, pack.Id, release, progress, ct).ConfigureAwait(false);
         }
 
+        await mapPackStore.ApplyMapWindowAsync(customPath, pack, ct).ConfigureAwait(false);
+
         var existing = await settingsRepository.LoadAsync(customPath, ct).ConfigureAwait(false) ?? UiSettings.Default;
         await settingsRepository.SaveAsync(customPath, existing with { Variants = existing.Variants with { MapSize = pack.Id } }, ct).ConfigureAwait(false);
     }

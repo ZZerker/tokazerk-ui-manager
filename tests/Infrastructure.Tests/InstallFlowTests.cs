@@ -41,6 +41,9 @@ public sealed class InstallFlowTests : IDisposable
             ("custom/custom2_window.xml", "blue"),
             ("custom/Options/TargetWindow/blue(TokaZerk)/custom2_window.xml", "blue"),
             ("custom/Options/TargetWindow/purple/custom2_window.xml", "purple"),
+            ("custom/map_window.xml", "large"),
+            ("custom/Options/MapWindow/small_maps/map_window.xml", "small"),
+            ("custom/Options/MapWindow/large_maps/map_window.xml", "large"),
             ("custom/maps/no_map.dds", "none")]);
         this.releases.Files["maps"] = Zip(("Maps/z000.dds", "new map"), ("Maps/areas.dat", "areas"), ("Maps/regions.dat", "regions"));
         this.releases.Files["blackthorn maps"] = Zip(("Maps/z000.dds", "blackthorn map"), ("Maps/areas.dat", "areas"), ("Maps/regions.dat", "regions"));
@@ -126,6 +129,23 @@ public sealed class InstallFlowTests : IDisposable
         Assert.Equal("purple", File.ReadAllText(this.Custom("custom2_window.xml")));
         Assert.Equal(13, (await new AssetsXmlFontStore(this.fileSystem).ReadAsync(this.install.CustomPath, CancellationToken.None)).Get(FontTier.Large));
         Assert.DoesNotContain("maps", this.releases.Downloads);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateKeepsTheMapWindowForSmallMaps(bool withoutNewMaps)
+    {
+        await this.InstallOlderVersionAsync();
+        await new JsonSettingsRepository(this.fileSystem).SaveAsync(
+            this.install.CustomPath,
+            UiSettings.Default with { Variants = new VariantSelection(MapSize: "256-labels") },
+            CancellationToken.None);
+
+        var result = await this.CreateUseCase().ExecuteAsync(this.install, Release, withoutNewMaps, null, CancellationToken.None);
+
+        Assert.True(result.Success, this.log.Text);
+        Assert.Equal("small", File.ReadAllText(this.Custom("map_window.xml")));
     }
 
     [Fact]

@@ -9,6 +9,8 @@ public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
 {
     private const string PACK_ROOT = "maps/";
     private const string BACKUP_FILE = "maps-backup.zip";
+    private const string MAP_WINDOW_FILE = "map_window.xml";
+    private const int SMALL_MAP_SIZE = 256;
     private const string MAP_DATA_TAG = "v1.4.0";
     private const string MAP_DATA_RESOURCE = "map-data-v1.4.0.zip";
 
@@ -19,6 +21,21 @@ public sealed class ZipMapPackStore(IFileSystem fileSystem) : IMapPackStore
 
     public Task ApplyAsync(string customPath, string zipPath, InstalledMapPack pack, CancellationToken ct) =>
         Task.Run(() => this.Apply(customPath, zipPath, pack, ct), ct);
+
+    public Task ApplyMapWindowAsync(string customPath, MapPack pack, CancellationToken ct) =>
+        Task.Run(() => this.ApplyMapWindow(customPath, pack), ct);
+
+    private void ApplyMapWindow(string customPath, MapPack pack)
+    {
+        var folder = pack.Size == SMALL_MAP_SIZE ? "small_maps" : "large_maps";
+        var source = fileSystem.Path.Combine(customPath, "Options", "MapWindow", folder, MAP_WINDOW_FILE);
+
+        // Releases up to v2.0.0 have one window for all map sizes.
+        if (fileSystem.File.Exists(source))
+        {
+            fileSystem.File.Copy(source, fileSystem.Path.Combine(customPath, MAP_WINDOW_FILE), overwrite: true);
+        }
+    }
 
     private void Apply(string customPath, string zipPath, InstalledMapPack pack, CancellationToken ct)
     {

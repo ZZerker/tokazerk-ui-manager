@@ -148,6 +148,40 @@ public class ZipMapPackStoreTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(this.backupPath)!));
     }
 
+    [Theory]
+    [InlineData(256, "small")]
+    [InlineData(512, "large")]
+    [InlineData(1024, "large")]
+    public async Task MapWindowFitsTheMapSize(int size, string expected)
+    {
+        this.CreateMapWindow("small_maps", "small");
+        this.CreateMapWindow("large_maps", "large");
+        var target = Path.Combine(this.customPath, "map_window.xml");
+        await File.WriteAllTextAsync(target, "old");
+
+        await this.store.ApplyMapWindowAsync(this.customPath, new MapPack(size, true), CancellationToken.None);
+
+        Assert.Equal(expected, await File.ReadAllTextAsync(target));
+    }
+
+    [Fact]
+    public async Task MapWindowStaysWhenTheUiHasNoOptionForIt()
+    {
+        var target = Path.Combine(this.customPath, "map_window.xml");
+        await File.WriteAllTextAsync(target, "old");
+
+        await this.store.ApplyMapWindowAsync(this.customPath, new MapPack(256, true), CancellationToken.None);
+
+        Assert.Equal("old", await File.ReadAllTextAsync(target));
+    }
+
+    private void CreateMapWindow(string folder, string content)
+    {
+        var path = Path.Combine(this.customPath, "Options", "MapWindow", folder);
+        Directory.CreateDirectory(path);
+        File.WriteAllText(Path.Combine(path, "map_window.xml"), content);
+    }
+
     private void CreateMaps(string folderName)
     {
         var maps = Path.Combine(this.customPath, folderName);
