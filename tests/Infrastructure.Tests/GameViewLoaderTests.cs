@@ -99,6 +99,48 @@ public class GameViewLoaderTests
         }
     }
 
+    [RealPackageTheory]
+    [InlineData(VariantChoice.DEFAULT_ID)]
+    [InlineData(VariantTable.OLD_FRONTIERS_ID)]
+    public async Task WarMapRenderer_RenderAsync_DrawsADifferentPageForEachRealm(string warMap)
+    {
+        var (pages, other) = await new WarMapRenderer(this.loader).RenderAsync(
+            RealPackageLocator.ResolvePath(), FontSettings.Default, new VariantSelection(WarMap: warMap), null, CancellationToken.None);
+
+        Assert.Empty(other);
+        Assert.Equal(["Albion", "Midgard", "Hibernia", "Agramon"], pages.Select(page => page.Name));
+        Assert.Equal(pages.Count, pages.Select(page => Convert.ToHexString(page.Png)).Distinct().Count());
+    }
+
+    [RealPackageFact]
+    public async Task EveryWindowOption_BelongsToAWindowOfTheGameView()
+    {
+        using var context = await this.LoadAsync(new VariantSelection());
+        var shown = SceneLayout.Windows
+            .Where(placed => ClientWindows.Find(context.Package, placed.WindowId) is null)
+            .Select(placed => Path.GetFileName(Find(context, placed.WindowId).File))
+            .ToList();
+
+        Assert.All(VariantTable.Selectable, variant => Assert.NotEmpty(variant.WindowFiles.Intersect(shown, StringComparer.OrdinalIgnoreCase)));
+    }
+
+    [RealPackageFact]
+    public async Task WarMapRenderer_RenderAsync_DrawsTheOtherWarMapsWithoutInstallingThem()
+    {
+        // The map of another realm is as good as one without names.
+        var path = RealPackageLocator.ResolvePath();
+        var otherWarMaps = new Dictionary<string, byte[]>
+        {
+            ["warmap/alb/nf_albmap.tga"] = await File.ReadAllBytesAsync(Path.Combine(path, "warmap", "hib", "nf_hibmap.tga")),
+        };
+
+        var (installed, other) = await new WarMapRenderer(this.loader).RenderAsync(
+            path, FontSettings.Default, new VariantSelection(), otherWarMaps, CancellationToken.None);
+
+        Assert.NotEqual(installed[0].Png, other[0].Png);
+        Assert.Equal(installed[1].Png, other[1].Png);
+    }
+
     private Task<RenderContext> LoadAsync(VariantSelection variants) =>
         this.loader.LoadAsync(RealPackageLocator.ResolvePath(), FontSettings.Default, variants, CancellationToken.None);
 

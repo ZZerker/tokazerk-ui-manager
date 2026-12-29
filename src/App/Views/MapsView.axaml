@@ -83,21 +83,63 @@
                    TextWrapping="Wrap" />
       </StackPanel>
 
-      <TextBlock Text="Camelot Hills"
-                 Foreground="{DynamicResource TextSecondaryBrush}"
-                 Margin="0,16,0,8" />
-      <Border BorderBrush="#1AFFFFFF"
-              BorderThickness="1"
-              HorizontalAlignment="Left"
-              IsVisible="{Binding !IsPreviewUnavailable}">
-        <Image Source="{Binding Preview}"
-               Stretch="None"
-               RenderOptions.BitmapInterpolationMode="None" />
-      </Border>
-      <TextBlock Text="The preview appears once these maps are installed."
-                 IsVisible="{Binding IsPreviewUnavailable}"
-                 Foreground="{DynamicResource TextSecondaryBrush}"
-                 FontSize="11" />
+      <StackPanel Orientation="Horizontal" Spacing="32" Margin="0,16,0,0">
+        <StackPanel MinWidth="{Binding WarMapWidth}">
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+            <TextBlock Text="War map" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" IsVisible="{Binding WarMapPreview, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Button Content="‹"
+                      Command="{Binding PreviousWarMapCommand}"
+                      Padding="10,2"
+                      ToolTip.Tip="Previous war map"
+                      AutomationProperties.Name="Previous war map" />
+              <TextBlock Text="{Binding WarMapName}" Width="80" TextAlignment="Center" VerticalAlignment="Center" />
+              <Button Content="›"
+                      Command="{Binding NextWarMapCommand}"
+                      Padding="10,2"
+                      ToolTip.Tip="Next war map"
+                      AutomationProperties.Name="Next war map" />
+            </StackPanel>
+          </StackPanel>
+          <Button Command="{Binding NextWarMapCommand}"
+                  IsVisible="{Binding WarMapPreview, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Padding="0"
+                  HorizontalAlignment="Left"
+                  Cursor="Hand"
+                  ToolTip.Tip="Click for the next war map"
+                  AutomationProperties.Name="Next war map">
+            <Image Source="{Binding WarMapPreview}"
+                   Stretch="None"
+                   RenderOptions.BitmapInterpolationMode="None" />
+          </Button>
+          <TextBlock Text="{Binding WarMapNote}"
+                     IsVisible="{Binding WarMapNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     FontSize="11"
+                     MaxWidth="300"
+                     HorizontalAlignment="Left"
+                     TextWrapping="Wrap"
+                     Margin="0,8,0,0" />
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Text="Camelot Hills"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     Margin="0,4,0,12" />
+          <Border BorderBrush="#1AFFFFFF"
+                  BorderThickness="1"
+                  HorizontalAlignment="Left"
+                  IsVisible="{Binding !IsPreviewUnavailable}">
+            <Image Source="{Binding Preview}"
+                   Stretch="None"
+                   RenderOptions.BitmapInterpolationMode="None" />
+          </Border>
+          <TextBlock Text="The preview appears once these maps are installed."
+                     IsVisible="{Binding IsPreviewUnavailable}"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     FontSize="11" />
+        </StackPanel>
+      </StackPanel>
 
       <TextBlock Text="Loading maps..."
                  IsVisible="{Binding IsLoading}"

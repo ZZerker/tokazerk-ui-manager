@@ -65,6 +65,16 @@ public sealed partial class GameViewControl : UserControl
         set => SetValue(ShowsFontsProperty, value);
     }
 
+    public static readonly StyledProperty<IReadOnlyList<string>?> HighlightedFilesProperty =
+        AvaloniaProperty.Register<GameViewControl, IReadOnlyList<string>?>(nameof(HighlightedFiles));
+
+    /// <summary>Point out the windows that come from these files, also those that are closed.</summary>
+    public IReadOnlyList<string>? HighlightedFiles
+    {
+        get => GetValue(HighlightedFilesProperty);
+        set => SetValue(HighlightedFilesProperty, value);
+    }
+
     private readonly Simulation simulation = new(PreviewValues.Samples);
     private readonly DispatcherTimer playing = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
@@ -187,6 +197,11 @@ public sealed partial class GameViewControl : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == HighlightedFilesProperty && this.ctx is not null)
+        {
+            this.stage.ShowClosed(this.DrawClosedHighlights());
+        }
+
         if (change.Property == ShowsFontsProperty)
         {
             this.stage.InvalidateVisual();
@@ -739,6 +754,30 @@ public sealed partial class GameViewControl : UserControl
         this.fourth.IsChecked = this.model.Stack.Contains(FOURTH_BAR);
 
         this.stage.Show(shown);
+        this.stage.ShowClosed(this.DrawClosedHighlights());
+    }
+
+    private bool IsHighlighted(WindowDef def) =>
+        this.HighlightedFiles?.Contains(Path.GetFileName(def.File), StringComparer.OrdinalIgnoreCase) == true;
+
+    private List<Item> DrawClosedHighlights()
+    {
+        var closed = new List<Item>();
+        // The pages of the war map all have the same place, so one of them is enough.
+        var hasWarMap = this.model.Stack.Entries.Any(entry => WindowEvents.IsWarMap(entry.Id));
+        foreach (var def in this.pkg.Windows.Where(this.IsHighlighted))
+        {
+            var isWarMap = WindowEvents.IsWarMap(def.Id);
+            if ((isWarMap && hasWarMap) || this.model.Stack.FindClosed(def.Id) is not { } entry)
+            {
+                continue;
+            }
+
+            hasWarMap |= isWarMap;
+            closed.Add(new Item(entry, def, Draw(def, entry, null, false)));
+        }
+
+        return closed;
     }
 
     /// <summary>

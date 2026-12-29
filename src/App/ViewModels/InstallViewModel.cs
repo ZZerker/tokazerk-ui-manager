@@ -15,6 +15,7 @@ public sealed partial class InstallViewModel(
     UpdateSelf updateSelf,
     FindUpdates findUpdates,
     UpdateMaps updateMaps,
+    SettingsViewModel settings,
     IUiArchiveStore archiveStore,
     IToolLog log) : SectionViewModel
 {
@@ -27,7 +28,6 @@ public sealed partial class InstallViewModel(
     private string? updateCheckFailure;
     private CancellationTokenSource? running;
     private Func<UiInstall, IProgress<InstallProgress>, CancellationToken, Task<InstallResult>>? lastWork;
-    private bool isLoadingToolConfig;
     private int checkRevision;
 
     public override string Title => "Installation";
@@ -39,8 +39,6 @@ public sealed partial class InstallViewModel(
     public event EventHandler? InstallSelected;
 
     public event EventHandler? Installed;
-
-    public event EventHandler? UpdateChannelChanged;
 
     public Func<Task<string?>>? PickFolder { get; set; }
 
@@ -110,15 +108,6 @@ public sealed partial class InstallViewModel(
     private bool hasBackups;
 
     [ObservableProperty]
-    private bool includeBetaReleases;
-
-    [ObservableProperty]
-    private bool isToolConfigLoaded;
-
-    [ObservableProperty]
-    private string? configError;
-
-    [ObservableProperty]
     private string toolUpdateText = "";
 
     [ObservableProperty]
@@ -133,8 +122,6 @@ public sealed partial class InstallViewModel(
 
     [ObservableProperty]
     private double toolProgress;
-
-    public string ToolText { get; } = $"TokaZerk UI Manager {AppVersion.Display}";
 
     public bool IsDevelopmentBuild => AppRestart.IsDevelopmentBuild;
 
@@ -178,23 +165,10 @@ public sealed partial class InstallViewModel(
         this.RefreshOffer();
     }
 
-    partial void OnIncludeBetaReleasesChanged(bool value)
+    public void CheckAgain()
     {
-        if (this.isLoadingToolConfig)
-        {
-            return;
-        }
-
         this.Problem = null;
-        this.UpdateChannelChanged?.Invoke(this, EventArgs.Empty);
         _ = this.CheckForUpdatesAsync();
-    }
-
-    public void LoadToolConfig(ToolConfig config)
-    {
-        this.isLoadingToolConfig = true;
-        this.IncludeBetaReleases = config.UpdateChannel == UpdateChannel.Beta;
-        this.isLoadingToolConfig = false;
     }
 
     public void Load(CurrentState state)
@@ -247,7 +221,7 @@ public sealed partial class InstallViewModel(
         string? failure = null;
         try
         {
-            check = await checkForUpdates.ExecuteAsync(this.IncludeBetaReleases, AppVersion.Current, AppVersion.Rid, CancellationToken.None);
+            check = await checkForUpdates.ExecuteAsync(settings.IncludeUiBetas, settings.IncludeToolBetas, AppVersion.Current, AppVersion.Rid, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -349,7 +323,7 @@ public sealed partial class InstallViewModel(
     [RelayCommand]
     private Task InstallBetaAsync()
     {
-        this.IncludeBetaReleases = true;
+        settings.IncludeUiBetas = true;
         return this.InstallAsync(withoutNewMaps: false);
     }
 
@@ -362,7 +336,7 @@ public sealed partial class InstallViewModel(
         {
             progress.Report(new InstallProgress(InstallStep.Checking));
             var revision = ++this.checkRevision;
-            var check = await checkForUpdates.ExecuteAsync(this.IncludeBetaReleases, AppVersion.Current, AppVersion.Rid, ct);
+            var check = await checkForUpdates.ExecuteAsync(settings.IncludeUiBetas, settings.IncludeToolBetas, AppVersion.Current, AppVersion.Rid, ct);
             if (revision == this.checkRevision)
             {
                 this.ApplyCheck(check, null);

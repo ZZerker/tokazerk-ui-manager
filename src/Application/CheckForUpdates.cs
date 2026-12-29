@@ -5,13 +5,13 @@ namespace TokaZerkUIConfig.Application;
 
 public sealed class CheckForUpdates(IReleaseSource releaseSource, IToolLog log)
 {
-    public async Task<UpdateCheck> ExecuteAsync(bool includeBeta, SemVer toolVersion, string rid, CancellationToken ct)
+    public async Task<UpdateCheck> ExecuteAsync(bool includeUiBetas, bool includeToolBetas, SemVer toolVersion, string rid, CancellationToken ct)
     {
         var ui = new Dictionary<UiSize, UiReleases>();
         foreach (var size in Enum.GetValues<UiSize>())
         {
-            var release = await this.FindUiAsync(size, includeBeta, ct).ConfigureAwait(false);
-            var beta = release is null && !includeBeta ? await this.FindUiAsync(size, true, ct).ConfigureAwait(false) : null;
+            var release = await this.FindUiAsync(size, includeUiBetas, ct).ConfigureAwait(false);
+            var beta = release is null && !includeUiBetas ? await this.FindUiAsync(size, true, ct).ConfigureAwait(false) : null;
             ui[size] = new UiReleases(release, beta);
         }
 
@@ -21,7 +21,7 @@ public sealed class CheckForUpdates(IReleaseSource releaseSource, IToolLog log)
             toolRelease = await releaseSource.GetLatestAsync(
                     ReleaseRepositories.TOOL_OWNER,
                     ReleaseRepositories.TOOL_REPO,
-                    includeBeta || toolVersion.PreRelease is not null,
+                    includeToolBetas,
                     name => ReleaseRepositories.IsToolAsset(name, rid),
                     ct)
                 .ConfigureAwait(false);

@@ -1,9 +1,11 @@
 using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using TokaZerkUIConfig.Application;
 using TokaZerkUIConfig.Domain;
 using TokaZerkUIConfig.Domain.Ports;
+using TokaZerkUIConfig.Infrastructure;
 
 namespace TokaZerkUIConfig.App.ViewModels;
 
@@ -16,13 +18,41 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     private readonly IMapThumbnailSource thumbnailSource;
     private readonly IMapPreviewSource previewSource;
     private readonly IMapPackStore mapPackStore;
+    private readonly IWarMapStore warMapStore;
+    private readonly WarMapRenderer warMapRenderer;
+    private readonly WarMapPackSource warMapPackSource;
+    private readonly WindowsViewModel windows;
+    private readonly FontsViewModel fonts;
+    private readonly IToolLog log;
+    private IReadOnlyList<WarMapPage> installedWarMapPages = [];
+    private IReadOnlyList<WarMapPage> otherWarMapPages = [];
+    private ServerKind server;
+    private string installedWarMapsId = string.Empty;
+    private int warMapPage;
+    private int warMapRevision;
+    private bool isShown;
     private IReadOnlyDictionary<string, byte[]>? previews;
     private string customPath = string.Empty;
     private int previewRevision;
     private bool isLoadingSelection;
 
-    public MapsViewModel(IMapThumbnailSource thumbnailSource, IMapPreviewSource previewSource, IMapPackStore mapPackStore)
+    public MapsViewModel(
+        IMapThumbnailSource thumbnailSource,
+        IMapPreviewSource previewSource,
+        IMapPackStore mapPackStore,
+        IWarMapStore warMapStore,
+        WarMapRenderer warMapRenderer,
+        WarMapPackSource warMapPackSource,
+        WindowsViewModel windows,
+        FontsViewModel fonts,
+        IToolLog log)
     {
+        this.warMapStore = warMapStore;
+        this.warMapRenderer = warMapRenderer;
+        this.warMapPackSource = warMapPackSource;
+        this.windows = windows;
+        this.fonts = fonts;
+        this.log = log;
         this.mapPackStore = mapPackStore;
         this.thumbnailSource = thumbnailSource;
         this.previewSource = previewSource;
@@ -97,9 +127,23 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     [ObservableProperty]
     private bool isPreviewUnavailable;
 
+    [ObservableProperty]
+    private Bitmap? warMapPreview;
+
+    [ObservableProperty]
+    private string warMapName = string.Empty;
+
+    [ObservableProperty]
+    private string warMapNote = string.Empty;
+
+    /// <summary>The width of the widest page, so that nothing moves when another one is shown.</summary>
+    [ObservableProperty]
+    private double warMapWidth;
+
     public async Task LoadAsync(string customPath, ServerKind server, CurrentState state, CancellationToken ct)
     {
         this.customPath = customPath;
+        this.server = server;
         this.UiSize = state.InstalledUi.Size;
         this.IsWarMapChoiceOffered = WarMapSet.IsDownloadedFor(server);
         this.IsLabelChoiceOffered = MapPack.HasLabels(server);
@@ -110,6 +154,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
 
         this.SelectPack(MapPack.FromSetting(state.Settings.Variants.MapSize).For(server));
         this.SelectWarMaps(new WarMapSet(state.Settings.Variants.WarMapZoneNames));
+        this.installedWarMapsId = this.SelectedWarMaps.Id;
         this.Error = state.SettingsError;
 
         this.IsLoading = true;
@@ -164,9 +209,135 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     {
         this.Preview?.Dispose();
         this.Preview = null;
+        this.WarMapPreview?.Dispose();
+        this.WarMapPreview = null;
+    }
+
+    /// <summary>The war map is only drawn while the page is open, because that loads the whole UI.</summary>
+    public void SetShown(bool isShown)
+    {
+        this.isShown = isShown;
+        _ = this.RefreshWarMapAsync();
+    }
+
+    [RelayCommand]
+    private void NextWarMap() => this.ShowWarMap(this.warMapPage + 1);
+
+    [RelayCommand]
+    private void PreviousWarMap() => this.ShowWarMap(this.warMapPage - 1);
+
+    private bool IsOtherWarMapSelected => this.IsWarMapChoiceOffered && this.SelectedWarMaps.Id != this.installedWarMapsId;
+
+    private void ShowWarMap(int page)
+    {
+        var previous = this.WarMapPreview;
+        var pages = this.IsOtherWarMapSelected && this.otherWarMapPages.Count > 0 ? this.otherWarMapPages : this.installedWarMapPages;
+        if (pages.Count == 0)
+        {
+            this.WarMapPreview = null;
+        }
+        else
+        {
+            this.warMapPage = (page + pages.Count) % pages.Count;
+            var (name, png, _) = pages[this.warMapPage];
+            using var stream = new MemoryStream(png, writable: false);
+            this.WarMapPreview = new Bitmap(stream);
+            this.WarMapName = name;
+        }
+
+        previous?.Dispose();
+        this.WarMapNote = this switch
+        {
+            { WarMapPreview: null } => "The war map cannot be shown.",
+            { IsOtherWarMapSelected: true, otherWarMapPages.Count: 0 } => "This is the installed war map. Click Apply to see the other one.",
+            _ => string.Empty,
+        };
+    }
+
+    private async Task RefreshWarMapAsync()
+    {
+        var revision = ++this.warMapRevision;
+        if (!this.isShown || this.customPath.Length == 0)
+        {
+            return;
+        }
+
+        if (this.WarMapPreview is null)
+        {
+            this.WarMapNote = "Loading the war map...";
+        }
+
+        try
+        {
+            // The UI brings its own war maps, only downloaded ones are marked.
+            var installedId = (await this.warMapStore.ReadInstalledAsync(this.customPath, CancellationToken.None))?.SetId ?? this.installedWarMapsId;
+            var download = this.LoadOtherWarMapsAsync(installedId);
+            if (!download.IsCompleted && this.WarMapPreview is null)
+            {
+                await this.DrawWarMapsAsync(revision, installedId, null);
+            }
+
+            await this.DrawWarMapsAsync(revision, installedId, await download);
+        }
+        catch (Exception ex)
+        {
+            this.log.Write($"The war map cannot be shown: {ex}");
+            if (revision == this.warMapRevision)
+            {
+                this.installedWarMapPages = [];
+                this.otherWarMapPages = [];
+                this.ShowWarMap(0);
+            }
+        }
+    }
+
+    private async Task DrawWarMapsAsync(int revision, string installedId, IReadOnlyDictionary<string, byte[]>? otherWarMaps)
+    {
+        if (revision != this.warMapRevision)
+        {
+            return;
+        }
+
+        var (installed, other) = await this.warMapRenderer.RenderAsync(
+            this.customPath, this.fonts.Current, this.windows.Selection, otherWarMaps, CancellationToken.None);
+        if (revision != this.warMapRevision)
+        {
+            return;
+        }
+
+        this.installedWarMapsId = installedId;
+        this.installedWarMapPages = installed;
+        this.otherWarMapPages = other;
+        this.WarMapWidth = installed.Select(page => page.Width).DefaultIfEmpty().Max();
+        this.ShowWarMap(this.warMapPage);
+    }
+
+    private async Task<IReadOnlyDictionary<string, byte[]>?> LoadOtherWarMapsAsync(string installedId)
+    {
+        if (!this.IsWarMapChoiceOffered)
+        {
+            return null;
+        }
+
+        try
+        {
+            var other = new WarMapSet(installedId != new WarMapSet(true).Id);
+            return await this.warMapPackSource.LoadAsync(other, this.server, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            this.log.Write($"The other war maps cannot be previewed: {ex.Message}");
+            return null;
+        }
     }
 
     public async Task RefreshPreviewAsync(CancellationToken ct)
+    {
+        _ = this.RefreshWarMapAsync();
+        await this.RefreshMapPreviewAsync(ct);
+    }
+
+    private async Task RefreshMapPreviewAsync(CancellationToken ct)
     {
         var revision = ++this.previewRevision;
         var pack = this.SelectedPack.For(this.UiSize);
@@ -237,7 +408,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
 
         try
         {
-            await this.RefreshPreviewAsync(CancellationToken.None);
+            await this.RefreshMapPreviewAsync(CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -253,6 +424,11 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
         }
 
         this.SelectedWarMaps = new WarMapSet(zoneNames);
+        if (this.WarMapPreview is not null)
+        {
+            this.ShowWarMap(this.warMapPage);
+        }
+
         this.SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 

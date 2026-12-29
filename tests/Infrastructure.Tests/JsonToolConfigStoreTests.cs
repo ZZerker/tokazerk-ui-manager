@@ -52,7 +52,9 @@ public class JsonToolConfigStoreTests
     public void ABetaToolIncludesBetaReleasesByDefault()
     {
         Assert.Equal(UpdateChannel.Beta, ToolConfig.For(new SemVer(1, 0, 0, 0, 4)).UpdateChannel);
+        Assert.True(ToolConfig.For(new SemVer(1, 0, 0, 0, 4)).IncludeToolBetas);
         Assert.Equal(UpdateChannel.Stable, ToolConfig.For(new SemVer(1, 0, 0)).UpdateChannel);
+        Assert.False(ToolConfig.For(new SemVer(1, 0, 0)).IncludeToolBetas);
     }
 
     [Fact]
@@ -61,7 +63,7 @@ public class JsonToolConfigStoreTests
         var fileSystem = new MockFileSystem();
         var environment = new LocatorEnvironment(AppData, null, null, null, IsWindows: true);
         var store = new JsonToolConfigStore(fileSystem, environment);
-        var expected = new ToolConfig(UpdateChannel.Beta, CheckForUpdatesOnStart: false);
+        var expected = new ToolConfig(UpdateChannel.Beta, CheckForUpdatesOnStart: false, IncludeToolBetas: true);
 
         await store.SaveAsync(expected, CancellationToken.None);
         var loaded = await store.LoadAsync(CancellationToken.None);

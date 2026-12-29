@@ -25,6 +25,8 @@ public static class DependencyInjection
         services.AddSingleton<IToolLog, FileToolLog>();
         services.AddSingleton<IUiArchiveStore, ZipUiArchiveStore>();
         services.AddSingleton<GameViewLoader>();
+        services.AddSingleton<WarMapRenderer>();
+        services.AddSingleton<WarMapPackSource>();
         services.AddSingleton<IMapThumbnailSource, DdsThumbnailSource>();
         services.AddSingleton<IMapPackStore, ZipMapPackStore>();
         services.AddSingleton<IWarMapStore, ZipWarMapStore>();

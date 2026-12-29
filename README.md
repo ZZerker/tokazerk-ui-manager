@@ -33,9 +33,10 @@ chmod +x TokaZerkUIManager-linux-x64
 
 | Page | Options |
 |---|---|
-| **Installation** | Install or update the UI, restore a previous UI, update the manager, include beta releases |
-| **Maps** | Zone maps in 256, 512 or 1024 px, with or without labels. War maps with or without zone names. On Blackthorn you only choose the size |
-| **Fonts & Windows** | Font sizes and other versions of some windows (see below). A game screen next to them shows every change at once: open and move windows, switch tabs, use the chat |
+| **Installation** | Install or update the UI, restore a previous UI, update the manager |
+| **Maps** | Zone maps in 256, 512 or 1024 px, with or without labels. War maps with or without zone names. On Blackthorn you only choose the size. The page shows a zone map and the war maps of all realms |
+| **Fonts & Windows** | Font sizes and other versions of some windows (see below). A game screen next to them shows every change at once: open and move windows, switch tabs, use the chat. Point at an option to see which windows it changes |
+| **Settings** | Include beta releases of the UI, of the manager, or of both |
 
 Choose what you like and click **Apply**. Restart the game if it was open.
 
@@ -76,7 +77,7 @@ The Maps page can also put our maps into the Eden launcher.
 |---|---|
 | The game folder is not found | Click **Browse...** and choose the folder with `camelot.exe` |
 | The manager may not write to the game folder | Click **Restart as administrator** (Windows), or give your user write access |
-| No stable release is found | Tick **Include beta releases** |
+| No stable release is found | Tick **Include beta releases of the UI** on the Settings page |
 | Something else goes wrong | Click **Copy details** and paste the text into a new [issue](https://github.com/ZZerker/tokazerk-ui-manager/issues) |
 
 The log and the settings of the manager are here:

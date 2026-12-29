@@ -11,6 +11,7 @@ public sealed partial class VariantOptionViewModel : ObservableObject
     {
         this.Kind = variant.Kind;
         this.Label = variant.Label;
+        this.WindowFiles = variant.WindowFiles;
         this.Choices = variant.Choices
             .Select(choice => new VariantChoiceRowViewModel(choice.Id, choice.Label, this.OnChoiceSelected))
             .ToArray();
@@ -19,6 +20,8 @@ public sealed partial class VariantOptionViewModel : ObservableObject
     public VariantKind Kind { get; }
 
     public string Label { get; }
+
+    public IReadOnlyList<string> WindowFiles { get; }
 
     public IReadOnlyList<VariantChoiceRowViewModel> Choices { get; }
 

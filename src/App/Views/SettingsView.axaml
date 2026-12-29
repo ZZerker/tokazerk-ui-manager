@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TokaZerkUIConfig.App.ViewModels"
+             x:Class="TokaZerkUIConfig.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+  <ScrollViewer>
+    <StackPanel Margin="24,16,24,24" MaxWidth="720" HorizontalAlignment="Left">
+
+      <TextBlock Text="Updates" FontSize="14" FontWeight="Bold" Margin="0,0,0,8" />
+      <StackPanel IsEnabled="{Binding IsLoaded}">
+        <CheckBox Content="Include beta releases of the UI" IsChecked="{Binding IncludeUiBetas}" />
+        <CheckBox Content="Include beta releases of the manager" IsChecked="{Binding IncludeToolBetas}" />
+      </StackPanel>
+      <TextBlock Text="Betas come out earlier, but can still have errors. If you have a beta and turn this off, you keep it until a newer stable release is out."
+                 FontSize="12"
+                 Foreground="{DynamicResource TextSecondaryBrush}"
+                 TextWrapping="Wrap"
+                 Margin="0,8,0,0" />
+      <TextBlock Text="{Binding Error}"
+                 IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 TextWrapping="Wrap"
+                 Foreground="#E06C6C"
+                 Margin="0,8,0,0" />
+
+      <TextBlock Text="This tool" FontSize="14" FontWeight="Bold" Margin="0,24,0,8" />
+      <TextBlock Text="{Binding ToolText}" />
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

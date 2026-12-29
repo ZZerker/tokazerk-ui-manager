@@ -116,14 +116,10 @@
         <TextBlock Classes="label" Text="Installed" />
         <TextBlock Text="{Binding InstalledText}" />
       </StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+      <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
         <TextBlock Classes="label" Text="Available" />
         <TextBlock Text="{Binding AvailableText}" />
       </StackPanel>
-      <CheckBox Content="Include beta releases"
-                IsChecked="{Binding IncludeBetaReleases}"
-                IsEnabled="{Binding IsToolConfigLoaded}"
-                Margin="0,4,0,8" />
       <StackPanel IsEnabled="{Binding IsIdle}" AutomationProperties.Name="UI size" Margin="0,0,0,12">
         <TextBlock Text="Size" Foreground="{DynamicResource TextSecondaryBrush}" />
         <RadioButton Content="Normal" GroupName="UiSize" IsChecked="{Binding !IsFourK}" />
@@ -133,11 +129,6 @@
                    IsVisible="{Binding IsFourK}"
                    Margin="0" />
       </StackPanel>
-      <TextBlock Text="{Binding ConfigError}"
-                 IsVisible="{Binding ConfigError, Converter={x:Static ObjectConverters.IsNotNull}}"
-                 TextWrapping="Wrap"
-                 Foreground="#E06C6C"
-                 Margin="0,0,0,8" />
 
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Button Classes="primary" Content="{Binding ButtonText}" Command="{Binding InstallCommand}" />
@@ -203,9 +194,6 @@
         </Grid>
         <TextBlock Classes="note" Text="The UI you have now is saved as a zip first." />
       </StackPanel>
-
-      <TextBlock Classes="heading" Text="This tool" />
-      <TextBlock Text="{Binding ToolText}" />
 
       <Image Source="avares://TokaZerkUIManager/Assets/logo/tokazerk-banner-transparent.png"
              MaxHeight="152"

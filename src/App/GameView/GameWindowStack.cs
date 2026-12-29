@@ -134,6 +134,9 @@ internal sealed class GameWindowStack
     public Entry? Find(string id) =>
         this.entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>A window that is not open, with the place where it would open.</summary>
+    public Entry? FindClosed(string id) => this.Contains(id) ? null : this.closed.GetValueOrDefault(id);
+
     /// <param name="tab">A tab of the second chat window, null for the first window of that id.</param>
     public Entry? Find(string id, string? tab) => this.entries.FirstOrDefault(e =>
         string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase) && (tab is null ? e.Input : e.Tabs.Contains(tab)));

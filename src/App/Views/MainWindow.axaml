@@ -31,6 +31,9 @@
     <DataTemplate DataType="vm:FontsViewModel">
       <views:FontsView />
     </DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel">
+      <views:SettingsView />
+    </DataTemplate>
   </Window.DataTemplates>
 
   <Grid RowDefinitions="32,*,36">

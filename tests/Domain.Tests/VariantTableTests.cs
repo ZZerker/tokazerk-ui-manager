@@ -96,4 +96,21 @@ public class VariantTableTests
             }
         }
     }
+
+    [Fact]
+    public void WarMapSymbols_BelongToTheKeyAndTheWarMap()
+    {
+        var files = VariantTable.Get(VariantKind.WarMapSymbols).WindowFiles;
+
+        Assert.Contains("realmwar_key.xml", files);
+        Assert.Contains("realmwar_alb.xml", files);
+    }
+
+    [Fact]
+    public void FloatingBars_BelongToEveryWindowThatFollowsThem()
+    {
+        var following = VariantTable.All.Where(variant => variant.Follows(VariantKind.FloatingBars)).SelectMany(variant => variant.TargetFiles);
+
+        Assert.Subset(VariantTable.Get(VariantKind.FloatingBars).WindowFiles.ToHashSet(), following.ToHashSet());
+    }
 }

@@ -7,27 +7,29 @@ public class CheckForUpdatesTests
 {
     private readonly StubReleaseSource releaseSource = new();
 
-    private Task<UpdateCheck> CheckAsync(bool includeBeta) =>
-        new CheckForUpdates(this.releaseSource, new StubToolLog()).ExecuteAsync(includeBeta, new SemVer(1, 0, 0), "win-x64", CancellationToken.None);
+    private Task<UpdateCheck> CheckAsync(bool includeBeta, bool includeToolBetas = false) =>
+        new CheckForUpdates(this.releaseSource, new StubToolLog()).ExecuteAsync(includeBeta, includeToolBetas, new SemVer(1, 0, 0), "win-x64", CancellationToken.None);
 
-    [Fact]
-    public async Task BetaChannelRequestsPreReleases()
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task UiAndToolHaveTheirOwnBetaOption(bool includeUiBetas, bool includeToolBetas)
     {
-        await this.CheckAsync(includeBeta: true);
+        await this.CheckAsync(includeUiBetas, includeToolBetas);
 
-        Assert.Equal([true, true, true], this.releaseSource.IncludePreReleaseRequests);
+        Assert.Equal([includeUiBetas, includeUiBetas, includeToolBetas], this.releaseSource.IncludePreReleaseRequests);
     }
 
     [Fact]
-    public async Task ABetaToolLooksForNewerBetasOfItself()
+    public async Task ABetaToolFollowsTheOptionToo()
     {
         this.releaseSource.ReleaseByRepo[ReleaseRepositories.UI_REPO] =
             new ReleaseInfo(new SemVer(2, 0, 0), "v2.0.0", "ui.zip", "https://example.test/ui.zip", "");
 
         await new CheckForUpdates(this.releaseSource, new StubToolLog())
-            .ExecuteAsync(includeBeta: false, new SemVer(1, 0, 0, 0, 3), "win-x64", CancellationToken.None);
+            .ExecuteAsync(includeUiBetas: false, includeToolBetas: false, new SemVer(1, 0, 0, 0, 3), "win-x64", CancellationToken.None);
 
-        Assert.Equal([false, false, true], this.releaseSource.IncludePreReleaseRequests);
+        Assert.Equal([false, false, false], this.releaseSource.IncludePreReleaseRequests);
     }
 
     [Fact]

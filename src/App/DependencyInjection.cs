@@ -12,6 +12,7 @@ public static class DependencyInjection
         // Shared by several view models: all need the same instance.
         services.AddSingleton<WindowsViewModel>();
         services.AddSingleton<FontsViewModel>();
+        services.AddSingleton<SettingsViewModel>();
         services.AddTransient<MainWindowViewModel>();
 
         return services;

@@ -25,6 +25,9 @@ public sealed partial class GameViewControl
 
         private IReadOnlyList<Item> items = Array.Empty<Item>();
 
+        /// <summary>Closed windows that are only shown while they are pointed out.</summary>
+        private IReadOnlyList<Item> closed = Array.Empty<Item>();
+
         /// <summary>The open menus, each belonging to the one before it. A click beside them closes all.</summary>
         private readonly List<Item> context = new();
 
@@ -88,6 +91,17 @@ public sealed partial class GameViewControl
                 this.context[i].Show(this.host.Draw(this.context[i].Def, this.context[i].Entry, null, false));
             }
 
+            InvalidateVisual();
+        }
+
+        public void ShowClosed(IReadOnlyList<Item> closed)
+        {
+            foreach (var old in this.closed)
+            {
+                old.Picture.Image.Dispose();
+            }
+
+            this.closed = closed;
             InvalidateVisual();
         }
 
@@ -155,6 +169,7 @@ public sealed partial class GameViewControl
         {
             this.RemoveContext(0);
             this.Show([]);
+            this.ShowClosed([]);
         }
 
         private void RemoveContext(int from)
@@ -200,6 +215,8 @@ public sealed partial class GameViewControl
                 }
             }
 
+            this.DrawHighlights(context, full);
+
             if (this.host.ShowsFonts)
             {
                 foreach (var item in this.items)
@@ -208,6 +225,58 @@ public sealed partial class GameViewControl
                 }
             }
         }
+
+        private void DrawHighlights(DrawingContext context, Rect full)
+        {
+            var highlighted = this.items.Where(item => this.host.IsHighlighted(item.Def)).Concat(this.closed).ToList();
+            if (highlighted.Count == 0)
+            {
+                return;
+            }
+
+            context.FillRectangle(HighlightDimming, full);
+            foreach (var item in highlighted)
+            {
+                context.DrawImage(item.Picture.Image, new Rect(item.Picture.Size), item.Box);
+                context.DrawRectangle(null, new Pen(HighlightBrush, 2 * this.host.scale), item.Box);
+            }
+
+            // Last, so that no window covers a name.
+            foreach (var item in highlighted)
+            {
+                this.DrawFileName(context, item, highlighted, full);
+            }
+        }
+
+        private void DrawFileName(DrawingContext context, Item item, IReadOnlyList<Item> highlighted, Rect full)
+        {
+            int scale = this.host.scale;
+            var typeface = new Typeface(TextElement.GetFontFamily(this), FontStyle.Normal, FontWeight.Bold);
+            var text = new FormattedText(
+                Path.GetFileName(item.Def.File), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 15 * scale, Brushes.White);
+            var size = new Size(text.Width + 12 * scale, text.Height + 4 * scale);
+
+            // Beside flat windows, because they are often stacked. Above all others, or inside when there is no room.
+            var at = item.Box.Height < 60 * scale
+                ? new Point(item.Box.Right, item.Box.Center.Y - size.Height / 2)
+                : new Point(item.Box.X, item.Box.Y < size.Height ? item.Box.Y : item.Box.Y - size.Height);
+            if (at.X >= item.Box.Right && highlighted.Any(other => other != item && other.Box.Intersects(new Rect(at, size))))
+            {
+                at = at.WithX(item.Box.X - size.Width);
+            }
+
+            at = new Point(
+                Math.Clamp(at.X, 0, Math.Max(0, full.Width - size.Width)),
+                Math.Clamp(at.Y, 0, Math.Max(0, full.Height - size.Height)));
+            context.FillRectangle(HighlightLabel, new Rect(at, size));
+            context.DrawText(text, at + new Point(6 * scale, 2 * scale));
+        }
+
+        private static readonly IBrush HighlightDimming = new SolidColorBrush(Color.Parse("#90101010"));
+
+        private static readonly IBrush HighlightBrush = new SolidColorBrush(Color.Parse("#38A59D"));
+
+        private static readonly IBrush HighlightLabel = new SolidColorBrush(Color.Parse("#1F6B65"));
 
         private void DrawFonts(DrawingContext context, Item item)
         {

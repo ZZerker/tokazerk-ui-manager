@@ -12,6 +12,7 @@ public partial class MainWindowViewModel(
     MapsViewModel maps,
     FontsViewModel fonts,
     WindowsViewModel windows,
+    SettingsViewModel settings,
     LoadCurrentState loadCurrentState,
     ApplyVariant applyVariant,
     ApplyMapPack applyMapPack,
@@ -73,7 +74,7 @@ public partial class MainWindowViewModel(
 
     public InstallViewModel Install => install;
 
-    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts];
+    public IReadOnlyList<SectionViewModel> Sections { get; } = [install, maps, fonts, settings];
 
     private ServerKind SelectedServer => install.SelectedInstall?.Server ?? ServerKind.Unknown;
 
@@ -322,7 +323,7 @@ public partial class MainWindowViewModel(
         windows.SelectionChanged += this.OnSelectionChanged;
         install.InstallSelected += this.OnInstallSelected;
         install.Installed += this.OnInstalled;
-        install.UpdateChannelChanged += this.OnUpdateChannelChanged;
+        settings.Changed += this.OnSettingsChanged;
         install.PropertyChanged += this.OnInstallPropertyChanged;
         this.selectionEventsSubscribed = true;
     }
@@ -354,10 +355,11 @@ public partial class MainWindowViewModel(
         }
     }
 
-    private async void OnUpdateChannelChanged(object? sender, EventArgs e) => await this.SaveToolConfigAsync(config => config with
+    private async void OnSettingsChanged(object? sender, EventArgs e)
     {
-        UpdateChannel = install.IncludeBetaReleases ? UpdateChannel.Beta : UpdateChannel.Stable
-    });
+        install.CheckAgain();
+        await this.SaveToolConfigAsync(settings.ApplyTo);
+    }
 
     private async Task SaveToolConfigAsync(Func<ToolConfig, ToolConfig> change)
     {
@@ -367,11 +369,11 @@ public partial class MainWindowViewModel(
         try
         {
             await toolConfigStore.SaveAsync(this.toolConfig, CancellationToken.None);
-            install.ConfigError = null;
+            settings.Error = null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            install.ConfigError = "This choice could not be saved, it is lost when you close the tool.";
+            settings.Error = "This choice could not be saved, it is lost when you close the tool.";
         }
         finally
         {
@@ -393,16 +395,15 @@ public partial class MainWindowViewModel(
         try
         {
             this.toolConfig = await toolConfigStore.LoadAsync(ct) ?? ToolConfig.For(AppVersion.Current);
-            install.ConfigError = null;
+            settings.Error = null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             this.toolConfig = ToolConfig.Default;
-            install.ConfigError = "The saved update settings could not be read, stable releases are used.";
+            settings.Error = "The saved update settings could not be read, stable releases are used.";
         }
 
-        install.LoadToolConfig(this.toolConfig);
-        install.IsToolConfigLoaded = true;
+        settings.Load(this.toolConfig);
     }
 
     [RelayCommand]
