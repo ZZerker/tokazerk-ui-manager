@@ -8,15 +8,34 @@ namespace TokaZerkUIConfig.Infrastructure.Tests;
 
 internal static class RealPackageLocator
 {
+    public const string SKIP_REASON = "Set TOKAZERK_UI_PACKAGE to a TokaZerk UI folder, in the environment or in .env (see .env.example)";
+
+    private const string VARIABLE = "TOKAZERK_UI_PACKAGE";
+
     public static string ResolvePath()
     {
-        var fromEnv = Environment.GetEnvironmentVariable("TOKAZERK_UI_PACKAGE");
-        return string.IsNullOrEmpty(fromEnv) ? @"D:\PrivatProjects\TokaZerk_UI_Projects\tokajerui-refactor" : fromEnv;
+        var fromEnv = Environment.GetEnvironmentVariable(VARIABLE);
+        return string.IsNullOrEmpty(fromEnv) ? ReadEnvFile() : fromEnv;
     }
 
     public static bool IsAvailable()
     {
         return File.Exists(Path.Combine(ResolvePath(), "assets.xml"));
+    }
+
+    private static string ReadEnvFile()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            var file = Path.Combine(folder.FullName, ".env");
+            if (File.Exists(file))
+            {
+                var line = File.ReadLines(file).FirstOrDefault(l => l.StartsWith(VARIABLE + "=", StringComparison.Ordinal));
+                return line?[(VARIABLE.Length + 1)..].Trim() ?? "";
+            }
+        }
+
+        return "";
     }
 }
 
@@ -26,7 +45,7 @@ public sealed class RealPackageFactAttribute : FactAttribute
     {
         if (!RealPackageLocator.IsAvailable())
         {
-            this.Skip = "Set TOKAZERK_UI_PACKAGE to a TokaZerk UI folder";
+            this.Skip = RealPackageLocator.SKIP_REASON;
         }
     }
 }
@@ -37,7 +56,7 @@ public sealed class RealPackageTheoryAttribute : TheoryAttribute
     {
         if (!RealPackageLocator.IsAvailable())
         {
-            this.Skip = "Set TOKAZERK_UI_PACKAGE to a TokaZerk UI folder";
+            this.Skip = RealPackageLocator.SKIP_REASON;
         }
     }
 }

@@ -13,7 +13,8 @@ obj/
 .DS_Store
 Thumbs.db
 
-## Local only: notes, research data, scripts
+## Local only: folders of this computer, notes, research data, scripts
+.env
 *.md
 research/
 scripts/
