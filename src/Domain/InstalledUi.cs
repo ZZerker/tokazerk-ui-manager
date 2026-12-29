@@ -10,4 +10,4 @@ public enum InstalledUiKind
     None
 }
 
-public sealed record InstalledUi(InstalledUiKind Kind, SemVer? Version);
+public sealed record InstalledUi(InstalledUiKind Kind, SemVer? Version, UiSize Size = UiSize.Normal);

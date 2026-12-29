@@ -16,14 +16,33 @@ public class FindUpdatesTests
     private readonly StubMapPackStore mapPackStore = new() { Installed = new InstalledMapPack("256-nolabels", "v1.4.0") };
     private readonly StubWarMapStore warMapStore = new() { Installed = new InstalledWarMaps("nolabels", "v1.4.0") };
 
-    private ApplyMapPack MapPacks => new(this.releaseSource, this.archiveStore, this.mapPackStore, this.settingsRepository);
+    private ApplyMapPack MapPacks => new(this.releaseSource, this.archiveStore, this.mapPackStore, this.settingsRepository, this.installedUiReader);
 
     private ApplyWarMaps WarMaps => new(this.releaseSource, this.archiveStore, this.warMapStore, this.settingsRepository);
 
     private static ReleaseInfo Release(SemVer version) => new(version, $"v{version}", "file.zip", "https://example.test/file.zip", "");
 
-    private Task<AvailableUpdates> FindAsync(ReleaseInfo? uiRelease) =>
-        new FindUpdates(this.installedUiReader, this.MapPacks, this.WarMaps, new StubToolLog()).ExecuteAsync(Install, uiRelease, CancellationToken.None);
+    private Task<AvailableUpdates> FindAsync(ReleaseInfo? uiRelease, ReleaseInfo? fourKRelease = null)
+    {
+        var releases = new Dictionary<UiSize, UiReleases>
+        {
+            [UiSize.Normal] = new(uiRelease, null),
+            [UiSize.FourK] = new(fourKRelease, null),
+        };
+        return new FindUpdates(this.installedUiReader, this.MapPacks, this.WarMaps, new StubToolLog())
+            .ExecuteAsync(Install, new UpdateCheck(releases, null, new SemVer(1, 0, 0)), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AFourKUiIsOnlyOfferedTheFourKRelease()
+    {
+        this.installedUiReader.InstalledUi = new InstalledUi(InstalledUiKind.TokaZerk, new SemVer(1, 0, 12), UiSize.FourK);
+
+        Assert.Null((await this.FindAsync(NewUi)).Ui);
+        var updates = await this.FindAsync(null, NewUi);
+        Assert.Equal(NewUi, updates.Ui);
+        Assert.Contains("TokaZerk UI 4K 2.0.0", updates.Text);
+    }
 
     [Fact]
     public async Task NothingIsReportedWhenEverythingIsCurrent()

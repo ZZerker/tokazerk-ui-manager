@@ -62,6 +62,12 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     public event EventHandler? SelectionChanged;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSizeChoiceOffered))]
+    private UiSize uiSize;
+
+    public bool IsSizeChoiceOffered => this.UiSize == UiSize.Normal;
+
+    [ObservableProperty]
     private bool isLabelChoiceOffered = true;
 
     [ObservableProperty]
@@ -94,6 +100,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     public async Task LoadAsync(string customPath, ServerKind server, CurrentState state, CancellationToken ct)
     {
         this.customPath = customPath;
+        this.UiSize = state.InstalledUi.Size;
         this.IsWarMapChoiceOffered = WarMapSet.IsDownloadedFor(server);
         this.IsLabelChoiceOffered = MapPack.HasLabels(server);
         foreach (var choice in this.SizeChoices)
@@ -162,7 +169,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     public async Task RefreshPreviewAsync(CancellationToken ct)
     {
         var revision = ++this.previewRevision;
-        var pack = this.SelectedPack;
+        var pack = this.SelectedPack.For(this.UiSize);
 
         byte[]? pngBytes = null;
         if (this.previews is not null && this.previews.TryGetValue(pack.Id, out var remote))

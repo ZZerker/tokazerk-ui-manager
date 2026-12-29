@@ -18,9 +18,10 @@ public sealed record AvailableUpdates(InstalledUi Installed, ReleaseInfo? Ui, Re
             var lines = new List<string>();
             if (this.Ui is not null)
             {
+                var name = InstallOffer.NameOf(this.Ui.Version, this.Installed.Size);
                 lines.Add(this.Installed.Version is null
-                    ? $"TokaZerk UI {this.Ui.Version} is available."
-                    : $"TokaZerk UI {this.Ui.Version} is available, you have {this.Installed.Version}.");
+                    ? $"{name} is available."
+                    : $"{name} is available, you have {this.Installed.Version}.");
             }
 
             if ((this.Maps ?? this.WarMaps) is { } maps)
@@ -43,9 +44,10 @@ public sealed record AvailableUpdates(InstalledUi Installed, ReleaseInfo? Ui, Re
 
 public sealed class FindUpdates(IInstalledUiReader installedUiReader, ApplyMapPack applyMapPack, ApplyWarMaps applyWarMaps, IToolLog log)
 {
-    public async Task<AvailableUpdates> ExecuteAsync(UiInstall install, ReleaseInfo? uiRelease, CancellationToken ct)
+    public async Task<AvailableUpdates> ExecuteAsync(UiInstall install, UpdateCheck? check, CancellationToken ct)
     {
         var installed = await installedUiReader.ReadAsync(install.CustomPath, ct).ConfigureAwait(false);
+        var uiRelease = check?.Ui[installed.Size].Release;
         if (installed.Kind == InstalledUiKind.LegacyTokaZerk)
         {
             return new AvailableUpdates(installed, uiRelease, null, null);

@@ -40,7 +40,9 @@ public sealed partial class GameViewControl : UserControl
         ("Plain", null, 1),
     ];
 
-    private static readonly Size ScreenArea = new(SCREEN_WIDTH, SCREEN_HEIGHT);
+    private int scale = 1;
+
+    private Size ScreenArea => new(SCREEN_WIDTH * this.scale, SCREEN_HEIGHT * this.scale);
 
     private readonly Stage stage;
     private readonly Button windowList;
@@ -414,7 +416,13 @@ public sealed partial class GameViewControl : UserControl
         this.fonts.Clear();
         this.chatLine = null;
         this.stage.CloseContext();
+        this.scale = GameViewLoader.SizeOf(loaded).Scale();
+        (this.stage.Width, this.stage.Height) = (ScreenArea.Width, ScreenArea.Height);
         MoveWindowsOfOtherVariants(variants);
+        if (this.model.Stack.Count > 0 && this.model.ArrangedScale != this.scale)
+        {
+            Arrange();
+        }
 
         if (old is not null)
         {
@@ -522,7 +530,7 @@ public sealed partial class GameViewControl : UserControl
             {
                 var picture = Draw(def, entry, null, false);
                 picture.Image.Dispose();
-                entry.Position = new Point(placed.X, placed.Y) + picture.Origin;
+                entry.Position = new Point(placed.X * this.scale, placed.Y * this.scale) + picture.Origin;
             }
         }
     }
@@ -531,17 +539,23 @@ public sealed partial class GameViewControl : UserControl
     private IEnumerable<ScreenLayout.Place> Places()
     {
         var scene = SceneLayout.For(this.model.ArrangedVariants).ToList();
-        var others = ScreenLayout.Default(this.pkg, SCREEN_WIDTH, SCREEN_HEIGHT)
+        var others = ScreenLayout.Default(this.pkg, SCREEN_WIDTH * this.scale, SCREEN_HEIGHT * this.scale)
             .Where(place => !scene.Any(window => window.WindowId.Equals(place.WindowId, StringComparison.OrdinalIgnoreCase)))
             .Select(place => place with { Open = false });
         return others.Concat(scene.Select(window => new ScreenLayout.Place(
-            window.WindowId, window.X, window.Y, true, window is { Width: { } width, Height: { } height } ? (width, height) : null, [])));
+            window.WindowId,
+            window.X * this.scale,
+            window.Y * this.scale,
+            true,
+            window is { Width: { } width, Height: { } height } ? (width * this.scale, height * this.scale) : null,
+            [])));
     }
 
     /// <summary>The arrangement of the options, or the main menu when the package has none of it.</summary>
     private void Arrange()
     {
         this.stage.CloseContext();
+        this.model.ArrangedScale = this.scale;
         this.model.Stack.Arrange(Places());
         this.model.Stack.Prune(this.pkg);
         PlaceOpenWindows(SceneLayout.For(this.model.ArrangedVariants));

@@ -19,6 +19,7 @@ public sealed class AssetsXmlFontStore(IFileSystem fileSystem) : IFontDefinition
 
         var missing = new List<string>();
         var settings = FontSettings.Default;
+        var scale = UiSizeReader.Read(fileSystem, customPath).Scale();
 
         foreach (var tier in Enum.GetValues<FontTier>())
         {
@@ -30,7 +31,7 @@ public sealed class AssetsXmlFontStore(IFileSystem fileSystem) : IFontDefinition
                 continue;
             }
 
-            settings = settings.With(tier, int.Parse(match.Groups["height"].Value));
+            settings = settings.With(tier, int.Parse(match.Groups["height"].Value) / scale);
         }
 
         if (missing.Count > 0)
@@ -46,10 +47,11 @@ public sealed class AssetsXmlFontStore(IFileSystem fileSystem) : IFontDefinition
         var text = await this.ReadTextAsync(customPath, ct).ConfigureAwait(false);
 
         var missing = new List<string>();
+        var scale = UiSizeReader.Read(fileSystem, customPath).Scale();
 
         foreach (var tier in Enum.GetValues<FontTier>())
         {
-            var px = settings.Get(tier);
+            var px = settings.Get(tier) * scale;
             foreach (var name in FontTierInfo.DefinitionNames(tier))
             {
                 var found = 0;

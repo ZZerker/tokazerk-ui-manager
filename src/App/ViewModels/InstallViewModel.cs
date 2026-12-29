@@ -24,6 +24,7 @@ public sealed partial class InstallViewModel(
     private readonly HashSet<string> acceptedRisks = [];
     private InstalledUi installedUi = new(InstalledUiKind.None, null);
     private UpdateCheck? updateCheck;
+    private string? updateCheckFailure;
     private CancellationTokenSource? running;
     private Func<UiInstall, IProgress<InstallProgress>, CancellationToken, Task<InstallResult>>? lastWork;
     private bool isLoadingToolConfig;
@@ -44,6 +45,13 @@ public sealed partial class InstallViewModel(
     public Func<Task<string?>>? PickFolder { get; set; }
 
     public Func<string, Task>? CopyText { get; set; }
+
+    public Func<bool>? HasFourKMonitor { get; set; }
+
+    [ObservableProperty]
+    private bool isFourK;
+
+    private UiSize SelectedSize => this.IsFourK ? UiSize.FourK : UiSize.Normal;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoInstall), nameof(IsBlackthorn))]
@@ -164,6 +172,12 @@ public sealed partial class InstallViewModel(
         }
     }
 
+    partial void OnIsFourKChanged(bool value)
+    {
+        this.Problem = null;
+        this.RefreshOffer();
+    }
+
     partial void OnIncludeBetaReleasesChanged(bool value)
     {
         if (this.isLoadingToolConfig)
@@ -186,6 +200,9 @@ public sealed partial class InstallViewModel(
     public void Load(CurrentState state)
     {
         this.installedUi = state.InstalledUi;
+        this.IsFourK = this.installedUi.Kind is InstalledUiKind.TokaZerk or InstalledUiKind.DamagedTokaZerk
+            ? this.installedUi.Size == UiSize.FourK
+            : this.HasFourKMonitor?.Invoke() == true;
         this.RefreshOffer();
         this.RefreshBackups();
         if (state.IdentityError is not null)
@@ -247,23 +264,25 @@ public sealed partial class InstallViewModel(
     private void ApplyCheck(UpdateCheck? check, string? failure)
     {
         this.updateCheck = check;
+        this.updateCheckFailure = failure;
         this.IsToolUpdateAvailable = check?.ToolUpdateAvailable == true;
         this.ToolUpdateText = this.IsToolUpdateAvailable
             ? $"TokaZerk UI Manager {check!.ToolRelease!.Version} is available, you have {AppVersion.Display}"
             : "";
-        this.AvailableText = check switch
-        {
-            null => $"Unknown: {failure}",
-            { UiRelease: { } release } => $"TokaZerk UI {release.Version}",
-            { UiBetaRelease: { } beta } => $"No stable release yet, beta {beta.Version} is available",
-            _ => "No release found",
-        };
         this.RefreshOffer();
     }
 
     private void RefreshOffer()
     {
-        var offer = InstallOffer.For(this.installedUi, this.updateCheck?.UiRelease?.Version);
+        var releases = this.updateCheck?.Ui[this.SelectedSize];
+        this.AvailableText = releases switch
+        {
+            null => this.updateCheckFailure is null ? "Looking for releases..." : $"Unknown: {this.updateCheckFailure}",
+            { Release: { } release } => InstallOffer.NameOf(release.Version, this.SelectedSize),
+            { Beta: { } beta } => $"No stable release yet, beta {beta.Version} is available",
+            _ => "No release found",
+        };
+        var offer = InstallOffer.For(this.installedUi, releases?.Release?.Version, this.SelectedSize);
         this.InstalledText = this.SelectedInstall is null ? "No game folder chosen" : offer.InstalledText;
         this.ButtonText = offer.ButtonText;
         this.Explanation = offer.Explanation;
@@ -336,8 +355,10 @@ public sealed partial class InstallViewModel(
 
     private Task InstallAsync(bool withoutNewMaps) => this.RunAsync(this.InstallWork(withoutNewMaps));
 
-    private Func<UiInstall, IProgress<InstallProgress>, CancellationToken, Task<InstallResult>> InstallWork(bool withoutNewMaps) =>
-        async (install, progress, ct) =>
+    private Func<UiInstall, IProgress<InstallProgress>, CancellationToken, Task<InstallResult>> InstallWork(bool withoutNewMaps)
+    {
+        var size = this.SelectedSize;
+        return async (install, progress, ct) =>
         {
             progress.Report(new InstallProgress(InstallStep.Checking));
             var revision = ++this.checkRevision;
@@ -347,13 +368,15 @@ public sealed partial class InstallViewModel(
                 this.ApplyCheck(check, null);
             }
 
-            if (check.UiRelease is null)
+            var releases = check.Ui[size];
+            if (releases.Release is null)
             {
-                return InstallResult.Fail(check.UiBetaRelease is { } beta ? InstallProblem.OnlyBetaRelease(beta.Version) : InstallProblem.NoRelease());
+                return InstallResult.Fail(releases.Beta is { } beta ? InstallProblem.OnlyBetaRelease(beta.Version) : InstallProblem.NoRelease());
             }
 
-            return await installUi.ExecuteAsync(install, check.UiRelease, withoutNewMaps, progress, ct);
+            return await installUi.ExecuteAsync(install, releases.Release, withoutNewMaps, progress, ct);
         };
+    }
 
     public async Task<AvailableUpdates?> FindUpdatesAsync(CancellationToken ct)
     {
@@ -364,7 +387,7 @@ public sealed partial class InstallViewModel(
 
         try
         {
-            return await findUpdates.ExecuteAsync(this.SelectedInstall, this.updateCheck?.UiRelease, ct);
+            return await findUpdates.ExecuteAsync(this.SelectedInstall, this.updateCheck, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -373,9 +396,13 @@ public sealed partial class InstallViewModel(
         }
     }
 
-    public Task StartUpdatesAsync(AvailableUpdates updates) => this.RunAsync(updates.Ui is not null
-        ? this.InstallWork(withoutNewMaps: false)
-        : (install, progress, ct) => updateMaps.ExecuteAsync(install, updates, progress, ct));
+    public Task StartUpdatesAsync(AvailableUpdates updates)
+    {
+        this.IsFourK = updates.Installed.Size == UiSize.FourK;
+        return this.RunAsync(updates.Ui is not null
+            ? this.InstallWork(withoutNewMaps: false)
+            : (install, progress, ct) => updateMaps.ExecuteAsync(install, updates, progress, ct));
+    }
 
     private bool CanRestore() => this.CanInstall() && this.SelectedBackup is not null;
 

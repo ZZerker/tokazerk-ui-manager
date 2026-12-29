@@ -30,7 +30,7 @@ public sealed class TokazerkJsonReader(IFileSystem fileSystem) : IInstalledUiRea
 
         if (fileSystem.File.Exists(fileSystem.Path.Combine(customPath, MARKER_FILE_NAME)))
         {
-            var marker = await this.ReadMarkerAsync(customPath, ct).ConfigureAwait(false);
+            var marker = await this.ReadMarkerAsync(customPath, ct).ConfigureAwait(false) with { Size = UiSizeReader.Read(fileSystem, customPath) };
             return marker.Kind == InstalledUiKind.TokaZerk && !fileSystem.File.Exists(fileSystem.Path.Combine(customPath, ASSETS_FILE_NAME))
                 ? marker with { Kind = InstalledUiKind.DamagedTokaZerk }
                 : marker;

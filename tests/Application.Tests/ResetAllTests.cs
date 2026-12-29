@@ -19,7 +19,7 @@ public class ResetAllTests
         {
             ReleaseByRepo = { [ReleaseRepositories.MAPS_REPO] = new ReleaseInfo(new SemVer(1, 0, 0), "v1.0.0", "daoc-ui-maps-512-labels.zip", "https://example.test/maps.zip", "") },
         };
-        var applyMapPack = new ApplyMapPack(releaseSource, new StubUiArchiveStore(), mapPackStore, settingsRepository);
+        var applyMapPack = new ApplyMapPack(releaseSource, new StubUiArchiveStore(), mapPackStore, settingsRepository, new StubInstalledUiReader());
         var warMapStore = new StubWarMapStore();
         var applyWarMaps = new ApplyWarMaps(releaseSource, new StubUiArchiveStore(), warMapStore, settingsRepository);
         var useCase = new ResetAll(fontStore, variantStore, applyMapPack, applyWarMaps, settingsRepository);

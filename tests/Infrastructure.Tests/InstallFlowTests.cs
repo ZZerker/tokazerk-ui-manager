@@ -137,6 +137,7 @@ public sealed class InstallFlowTests : IDisposable
     public async Task UpdateKeepsTheMapWindowForSmallMaps(bool withoutNewMaps)
     {
         await this.InstallOlderVersionAsync();
+        this.WriteCustom("maps/tokazerk-maps.json", """{"packId":"256-labels","tag":"v1.5.0"}""");
         await new JsonSettingsRepository(this.fileSystem).SaveAsync(
             this.install.CustomPath,
             UiSettings.Default with { Variants = new VariantSelection(MapSize: "256-labels") },
@@ -146,6 +147,39 @@ public sealed class InstallFlowTests : IDisposable
 
         Assert.True(result.Success, this.log.Text);
         Assert.Equal("small", File.ReadAllText(this.Custom("map_window.xml")));
+    }
+
+    [Fact]
+    public async Task SwitchingToFourKAndBackKeepsFontsAndMapSize()
+    {
+        var assets = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "assets.xml"), Encoding.Latin1);
+        this.releases.Files["4k"] = Zip(
+            ("custom/tokazerk.json", MARKER.Replace("%", "2.0.0")),
+            ("custom/assets.xml", assets),
+            ("custom/assets/1x/tokazerk_frames.tga", "frames"),
+            ("custom/map_window.xml", "xlarge"),
+            ("custom/Options/MapWindow/small_maps/map_window.xml", "small"),
+            ("custom/Options/MapWindow/xlarge_maps/map_window.xml", "xlarge"));
+        Assert.True((await this.InstallAsync()).Success, this.log.Text);
+        var settings = new JsonSettingsRepository(this.fileSystem);
+        var fonts = FontSettings.Default.With(FontTier.Large, 13);
+        await settings.SaveAsync(
+            this.install.CustomPath,
+            UiSettings.Default with { Fonts = fonts, Variants = new VariantSelection(MapSize: "256-labels") },
+            CancellationToken.None);
+
+        Assert.True((await this.CreateUseCase().ExecuteAsync(this.install, Release with { AssetUrl = "4k" }, false, null, CancellationToken.None)).Success, this.log.Text);
+
+        Assert.Equal("daoc-ui-maps-1024-labels.zip", this.releases.Requested.Last(name => !name.Contains("warmaps")));
+        Assert.Equal("xlarge", File.ReadAllText(this.Custom("map_window.xml")));
+        Assert.Contains("<Height>26</Height>", File.ReadAllText(this.Custom("assets.xml")));
+
+        Assert.True((await this.InstallAsync()).Success, this.log.Text);
+
+        Assert.Equal("daoc-ui-maps-256-labels.zip", this.releases.Requested.Last(name => !name.Contains("warmaps")));
+        Assert.Equal("small", File.ReadAllText(this.Custom("map_window.xml")));
+        Assert.Equal(fonts, await new AssetsXmlFontStore(this.fileSystem).ReadAsync(this.install.CustomPath, CancellationToken.None));
+        Assert.DoesNotContain("<Height>26</Height>", File.ReadAllText(this.Custom("assets.xml")));
     }
 
     [Fact]
@@ -369,7 +403,7 @@ public sealed class InstallFlowTests : IDisposable
             new AssetsXmlFontStore(this.fileSystem),
             new FileVariantStore(this.fileSystem, new FolderBackupStore(this.fileSystem)),
             mapPacks,
-            new ApplyMapPack(this.releases, archiveStore, mapPacks, settings),
+            new ApplyMapPack(this.releases, archiveStore, mapPacks, settings, new TokazerkJsonReader(this.fileSystem)),
             new ApplyWarMaps(this.releases, archiveStore, new ZipWarMapStore(this.fileSystem), settings),
             this.log);
     }
@@ -457,6 +491,7 @@ public sealed class InstallFlowTests : IDisposable
                 "daoc-ui-maps-256-labels.zip",
                 "daoc-ui-maps-512-labels.zip",
                 "daoc-ui-maps-512-nolabels.zip",
+                "daoc-ui-maps-1024-labels.zip",
                 "daoc-ui-maps-warmaps-labels.zip",
                 "blackthorn-ui-maps-512-nolabels.zip",
             ];

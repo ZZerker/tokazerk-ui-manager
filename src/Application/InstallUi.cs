@@ -22,7 +22,7 @@ public sealed class InstallUi(
         var customPath = install.CustomPath;
         string? download = null;
         string? staging = null;
-        log.Write($"Install {release.Tag} into {customPath}, without new maps: {withoutNewMaps}");
+        log.Write($"Install {release.AssetName} into {customPath}, without new maps: {withoutNewMaps}");
         try
         {
             progress?.Report(new InstallProgress(InstallStep.Checking));
@@ -180,16 +180,18 @@ public sealed class InstallUi(
         IProgress<double>? progress,
         CancellationToken ct)
     {
-        var pack = MapPack.FromSetting(settings.Variants.MapSize).For(install.Server);
+        var chosenPack = MapPack.FromSetting(settings.Variants.MapSize);
+        var installedPack = await mapPackStore.ReadInstalledAsync(install.CustomPath, ct).ConfigureAwait(false);
         if (withoutNewMaps)
         {
             await archiveStore.CopyMapsAsync(install.CustomPath, staging, ct).ConfigureAwait(false);
-            await mapPackStore.ApplyMapWindowAsync(staging, pack, ct).ConfigureAwait(false);
+            var keptPack = MapPack.TryParse(installedPack?.PackId, out var kept) ? kept : chosenPack;
+            await mapPackStore.ApplyMapWindowAsync(staging, keptPack, ct).ConfigureAwait(false);
             warnings.Add("The maps were not updated. Install again later to get them.");
             return;
         }
 
-        var installedPack = await mapPackStore.ReadInstalledAsync(install.CustomPath, ct).ConfigureAwait(false);
+        var pack = await applyMapPack.FitAsync(staging, install.Server, chosenPack, ct).ConfigureAwait(false);
         var isUpdate = installed.Kind == InstalledUiKind.TokaZerk && installed.Version != release.Version;
         try
         {
@@ -198,7 +200,7 @@ public sealed class InstallUi(
                 await archiveStore.CopyMapsAsync(install.CustomPath, staging, ct).ConfigureAwait(false);
             }
 
-            await applyMapPack.ApplyAsync(staging, install.Server, pack, progress, ct).ConfigureAwait(false);
+            await applyMapPack.ApplyAsync(staging, install.Server, chosenPack, progress, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

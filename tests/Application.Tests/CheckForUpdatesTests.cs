@@ -15,7 +15,7 @@ public class CheckForUpdatesTests
     {
         await this.CheckAsync(includeBeta: true);
 
-        Assert.Equal([true, true], this.releaseSource.IncludePreReleaseRequests);
+        Assert.Equal([true, true, true], this.releaseSource.IncludePreReleaseRequests);
     }
 
     [Fact]
@@ -27,7 +27,7 @@ public class CheckForUpdatesTests
         await new CheckForUpdates(this.releaseSource, new StubToolLog())
             .ExecuteAsync(includeBeta: false, new SemVer(1, 0, 0, 0, 3), "win-x64", CancellationToken.None);
 
-        Assert.Equal([false, true], this.releaseSource.IncludePreReleaseRequests);
+        Assert.Equal([false, false, true], this.releaseSource.IncludePreReleaseRequests);
     }
 
     [Fact]
@@ -38,8 +38,16 @@ public class CheckForUpdatesTests
 
         var check = await this.CheckAsync(includeBeta: false);
 
-        Assert.Null(check.UiRelease);
-        Assert.Equal(beta, check.UiBetaRelease);
+        Assert.All(check.Ui.Values, releases => Assert.Equal(new UiReleases(null, beta), releases));
+    }
+
+    [Fact]
+    public async Task EachSizeHasItsOwnPackage()
+    {
+        await this.CheckAsync(includeBeta: true);
+
+        Assert.True(this.releaseSource.Filters[0]("TokaZerkUI-nomaps-v2.1.0.zip"));
+        Assert.True(this.releaseSource.Filters[1]("TokaZerkUI-4K-nomaps-v2.1.0.zip"));
     }
 
     [Fact]

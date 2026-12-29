@@ -15,9 +15,13 @@ public partial class InstallView : UserControl
             {
                 vm.PickFolder = this.PickFolderAsync;
                 vm.CopyText = this.CopyTextAsync;
+                vm.HasFourKMonitor = this.HasFourKMonitor;
             }
         };
     }
+
+    private bool HasFourKMonitor() =>
+        TopLevel.GetTopLevel(this)?.Screens?.Primary?.Bounds is { Width: >= 3840, Height: >= 2160 };
 
     private Task CopyTextAsync(string text) =>
         TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;

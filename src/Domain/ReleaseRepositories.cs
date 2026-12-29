@@ -13,8 +13,9 @@ public static class ReleaseRepositories
     public const string APP_IMAGE_SUFFIX = "-appimage";
     public const string LAUNCHER_MAPS_ASSET = "daoc-ui-maps-launcher-maps.zip";
 
-    public static bool IsUiAsset(string name) =>
-        name.StartsWith("TokaZerkUI-nomaps-v", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+    public static bool IsUiAsset(string name, UiSize size) =>
+        name.StartsWith(size == UiSize.FourK ? "TokaZerkUI-4K-nomaps-v" : "TokaZerkUI-nomaps-v", StringComparison.Ordinal)
+        && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
     public static string MapAssetPrefix(ServerKind server) => server == ServerKind.Blackthorn ? BLACKTHORN_MAPS_PREFIX : EDEN_MAPS_PREFIX;
 

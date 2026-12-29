@@ -124,6 +124,15 @@
                 IsChecked="{Binding IncludeBetaReleases}"
                 IsEnabled="{Binding IsToolConfigLoaded}"
                 Margin="0,4,0,8" />
+      <StackPanel IsEnabled="{Binding IsIdle}" AutomationProperties.Name="UI size" Margin="0,0,0,12">
+        <TextBlock Text="Size" Foreground="{DynamicResource TextSecondaryBrush}" />
+        <RadioButton Content="Normal" GroupName="UiSize" IsChecked="{Binding !IsFourK}" />
+        <RadioButton Content="4K, everything twice as big, for monitors with 3840 x 2160" GroupName="UiSize" IsChecked="{Binding IsFourK}" />
+        <TextBlock Classes="note"
+                   Text="Quickbars, inventory, war map and options window stay small, because the game sets their size. The 4K version uses the 1024 px maps."
+                   IsVisible="{Binding IsFourK}"
+                   Margin="0" />
+      </StackPanel>
       <TextBlock Text="{Binding ConfigError}"
                  IsVisible="{Binding ConfigError, Converter={x:Static ObjectConverters.IsNotNull}}"
                  TextWrapping="Wrap"

@@ -122,15 +122,19 @@ internal static class PreviewPackage
             : Path.Combine(customPath, file);
     }
 
+    public static UiSize SizeOf(Package package) =>
+        package.Files.ContainsKey(FileResolver.NormPath(UiSizeInfo.FOUR_K_MARKER_FILE)) ? UiSize.FourK : UiSize.Normal;
+
     public static void ApplyFontSettings(Package package, FontSettings settings)
     {
+        var scale = SizeOf(package).Scale();
         foreach (var tier in Enum.GetValues<FontTier>())
         {
             foreach (var name in FontTierInfo.DefinitionNames(tier))
             {
                 if (package.Fonts.TryGetValue(name, out var font))
                 {
-                    font.Height = settings.Get(tier);
+                    font.Height = settings.Get(tier) * scale;
                 }
             }
         }

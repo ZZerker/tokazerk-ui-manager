@@ -218,7 +218,7 @@ public sealed partial class GameViewControl
             }
 
             var typeface = new Typeface(TextElement.GetFontFamily(this), FontStyle.Normal, FontWeight.Bold);
-            var text = new FormattedText(fonts, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 16, Brushes.White)
+            var text = new FormattedText(fonts, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 16 * this.host.scale, Brushes.White)
             {
                 MaxTextWidth = item.Box.Width,
                 TextAlignment = TextAlignment.Center,

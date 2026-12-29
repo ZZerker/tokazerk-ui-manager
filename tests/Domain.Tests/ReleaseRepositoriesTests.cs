@@ -89,13 +89,22 @@ public class ReleaseRepositoriesTests
     [Fact]
     public void IsUiAsset_AcceptsOnlyTheZipWithoutMaps()
     {
-        Assert.True(ReleaseRepositories.IsUiAsset("TokaZerkUI-nomaps-v2.0.0-beta.4.zip"));
-        Assert.False(ReleaseRepositories.IsUiAsset("TokaZerkUI-v2.0.0-beta.4.zip"));
+        Assert.True(ReleaseRepositories.IsUiAsset("TokaZerkUI-nomaps-v2.0.0-beta.4.zip", UiSize.Normal));
+        Assert.False(ReleaseRepositories.IsUiAsset("TokaZerkUI-v2.0.0-beta.4.zip", UiSize.Normal));
+        Assert.True(ReleaseRepositories.IsUiAsset("TokaZerkUI-4K-nomaps-v2.1.0-beta.2.zip", UiSize.FourK));
+        Assert.False(ReleaseRepositories.IsUiAsset("TokaZerkUI-4K-v2.1.0-beta.2.zip", UiSize.FourK));
+    }
+
+    [Fact]
+    public void IsUiAsset_KeepsTheSizesApart()
+    {
+        Assert.False(ReleaseRepositories.IsUiAsset("TokaZerkUI-4K-nomaps-v2.1.0.zip", UiSize.Normal));
+        Assert.False(ReleaseRepositories.IsUiAsset("TokaZerkUI-nomaps-v2.1.0.zip", UiSize.FourK));
     }
 
     [Fact]
     public void IsUiAsset_RejectsToolExe()
     {
-        Assert.False(ReleaseRepositories.IsUiAsset("TokaZerkUIManager-win-x64.exe"));
+        Assert.False(ReleaseRepositories.IsUiAsset("TokaZerkUIManager-win-x64.exe", UiSize.Normal));
     }
 }

@@ -23,6 +23,8 @@ public sealed class GameViewModel(FontsViewModel options, GameViewLoader loader)
 
     internal VariantSelection ArrangedVariants { get; set; } = new();
 
+    internal int ArrangedScale { get; set; } = 1;
+
     internal int SceneIndex { get; set; }
 
     internal bool ShowsFourthBar { get; set; }

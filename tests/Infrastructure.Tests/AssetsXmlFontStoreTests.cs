@@ -43,6 +43,20 @@ public class AssetsXmlFontStoreTests
     }
 
     [Fact]
+    public async Task FourKUi_IsWrittenInDoubleSizeAndReadInNormalSize()
+    {
+        var fileSystem = CreateFileSystem(out _);
+        fileSystem.AddFile("custom/assets/1x/tokazerk_frames.tga", new MockFileData("frames"));
+        var store = new AssetsXmlFontStore(fileSystem);
+        var fonts = FontSettings.Default.With(FontTier.Large, 13);
+
+        await store.WriteAsync("custom", fonts, CancellationToken.None);
+
+        Assert.Contains("<Height>26</Height>", fileSystem.File.ReadAllText("custom/assets.xml"));
+        Assert.Equal(fonts, await store.ReadAsync("custom", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task WriteAsync_DefaultsAfterChange_IsByteIdenticalToOriginal()
     {
         var fileSystem = CreateFileSystem(out var originalBytes);

@@ -52,6 +52,18 @@ public class TokazerkJsonReaderTests
     }
 
     [Fact]
+    public async Task FourKPackageIsRecognised()
+    {
+        this.Add("custom/tokazerk.json", VALID_MARKER);
+        this.Add("custom/assets.xml", "assets");
+        Assert.Equal(UiSize.Normal, (await this.ReadAsync()).Size);
+
+        this.Add("custom/assets/1x/tokazerk_frames.tga", "frames");
+
+        Assert.Equal(UiSize.FourK, (await this.ReadAsync()).Size);
+    }
+
+    [Fact]
     public async Task MarkerOfAnotherUiIsOther()
     {
         this.Add("custom/tokazerk.json", """{"name":"AnotherUI","version":"1.0.12"}""");

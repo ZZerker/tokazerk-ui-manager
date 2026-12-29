@@ -7,7 +7,8 @@ public sealed class ApplyMapPack(
     IReleaseSource releaseSource,
     IUiArchiveStore archiveStore,
     IMapPackStore mapPackStore,
-    ISettingsRepository settingsRepository)
+    ISettingsRepository settingsRepository,
+    IInstalledUiReader installedUiReader)
 {
     public async Task<ApplyResult> ExecuteAsync(string customPath, ServerKind server, MapPack pack, IProgress<double>? progress, CancellationToken ct)
     {
@@ -41,7 +42,8 @@ public sealed class ApplyMapPack(
 
     internal async Task ApplyAsync(string customPath, ServerKind server, MapPack pack, IProgress<double>? progress, CancellationToken ct)
     {
-        pack = pack.For(server);
+        var chosen = pack.For(server);
+        pack = await this.FitAsync(customPath, server, pack, ct).ConfigureAwait(false);
         var installed = await mapPackStore.ReadInstalledAsync(customPath, ct).ConfigureAwait(false);
         if (installed?.PackId != pack.Id || !installed.IsFor(server))
         {
@@ -54,8 +56,11 @@ public sealed class ApplyMapPack(
         await mapPackStore.ApplyMapWindowAsync(customPath, pack, ct).ConfigureAwait(false);
 
         var existing = await settingsRepository.LoadAsync(customPath, ct).ConfigureAwait(false) ?? UiSettings.Default;
-        await settingsRepository.SaveAsync(customPath, existing with { Variants = existing.Variants with { MapSize = pack.Id } }, ct).ConfigureAwait(false);
+        await settingsRepository.SaveAsync(customPath, existing with { Variants = existing.Variants with { MapSize = chosen.Id } }, ct).ConfigureAwait(false);
     }
+
+    internal async Task<MapPack> FitAsync(string customPath, ServerKind server, MapPack pack, CancellationToken ct) =>
+        pack.For(server).For((await installedUiReader.ReadAsync(customPath, ct).ConfigureAwait(false)).Size);
 
     internal async Task UpdateAsync(string customPath, ServerKind server, ReleaseInfo release, IProgress<double>? progress, CancellationToken ct)
     {

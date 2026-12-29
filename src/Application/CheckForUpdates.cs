@@ -7,8 +7,13 @@ public sealed class CheckForUpdates(IReleaseSource releaseSource, IToolLog log)
 {
     public async Task<UpdateCheck> ExecuteAsync(bool includeBeta, SemVer toolVersion, string rid, CancellationToken ct)
     {
-        var uiRelease = await this.FindUiAsync(includeBeta, ct).ConfigureAwait(false);
-        var betaRelease = uiRelease is null && !includeBeta ? await this.FindUiAsync(true, ct).ConfigureAwait(false) : null;
+        var ui = new Dictionary<UiSize, UiReleases>();
+        foreach (var size in Enum.GetValues<UiSize>())
+        {
+            var release = await this.FindUiAsync(size, includeBeta, ct).ConfigureAwait(false);
+            var beta = release is null && !includeBeta ? await this.FindUiAsync(size, true, ct).ConfigureAwait(false) : null;
+            ui[size] = new UiReleases(release, beta);
+        }
 
         ReleaseInfo? toolRelease = null;
         try
@@ -26,9 +31,9 @@ public sealed class CheckForUpdates(IReleaseSource releaseSource, IToolLog log)
             log.Write($"No update check for the tool: {ex.Message}");
         }
 
-        return new UpdateCheck(uiRelease, betaRelease, toolRelease, toolVersion);
+        return new UpdateCheck(ui, toolRelease, toolVersion);
     }
 
-    private Task<ReleaseInfo?> FindUiAsync(bool includeBeta, CancellationToken ct) =>
-        releaseSource.GetLatestAsync(ReleaseRepositories.UI_OWNER, ReleaseRepositories.UI_REPO, includeBeta, ReleaseRepositories.IsUiAsset, ct);
+    private Task<ReleaseInfo?> FindUiAsync(UiSize size, bool includeBeta, CancellationToken ct) =>
+        releaseSource.GetLatestAsync(ReleaseRepositories.UI_OWNER, ReleaseRepositories.UI_REPO, includeBeta, name => ReleaseRepositories.IsUiAsset(name, size), ct);
 }

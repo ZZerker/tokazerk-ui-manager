@@ -12,6 +12,8 @@ public readonly record struct MapPack(int Size, bool Labels)
 
     public MapPack For(ServerKind server) => this with { Labels = this.Labels && HasLabels(server) };
 
+    public MapPack For(UiSize size) => size == UiSize.FourK ? this with { Size = UiSizeInfo.FOUR_K_MAP_SIZE } : this;
+
     public string AssetName(ServerKind server) => ReleaseRepositories.MapAssetPrefix(server) + "-" + this.Id + ".zip";
 
     public static bool TryParse(string? id, out MapPack pack)

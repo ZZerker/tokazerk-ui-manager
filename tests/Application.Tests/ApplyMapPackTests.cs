@@ -12,7 +12,23 @@ public class ApplyMapPackTests
     private readonly StubMapPackStore mapPackStore = new();
     private readonly StubSettingsRepository settingsRepository = new();
 
-    private ApplyMapPack CreateUseCase() => new(this.releaseSource, this.archiveStore, this.mapPackStore, this.settingsRepository);
+    private readonly StubInstalledUiReader installedUiReader = new();
+
+    private ApplyMapPack CreateUseCase() => new(this.releaseSource, this.archiveStore, this.mapPackStore, this.settingsRepository, this.installedUiReader);
+
+    [Fact]
+    public async Task FourKUiGetsTheLargestMapsAndRemembersTheChosenSize()
+    {
+        this.Publish();
+        this.installedUiReader.InstalledUi = new InstalledUi(InstalledUiKind.TokaZerk, new SemVer(2, 1, 0), UiSize.FourK);
+
+        var result = await this.CreateUseCase().ExecuteAsync("custom", ServerKind.Eden, new MapPack(256, false), null, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal("1024-nolabels", this.mapPackStore.Installed?.PackId);
+        Assert.Equal([new MapPack(1024, false)], this.mapPackStore.MapWindows);
+        Assert.Equal("256-nolabels", this.settingsRepository.Stored?.Variants.MapSize);
+    }
 
     private void Publish() =>
         this.releaseSource.ReleaseByRepo[ReleaseRepositories.MAPS_REPO] =
