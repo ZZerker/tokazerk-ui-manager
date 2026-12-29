@@ -118,18 +118,31 @@ internal sealed class GameWindowStack
 
     public void Close(Entry entry)
     {
-        this.closed[entry.Id] = entry;
+        this.Remember(entry);
         this.entries.Remove(entry);
+    }
+
+    // The chat windows share one id. The one with the line to type in comes back.
+    private void Remember(Entry entry)
+    {
+        if (entry.Input || !this.closed.ContainsKey(entry.Id))
+        {
+            this.closed[entry.Id] = entry;
+        }
     }
 
     public Entry? Find(string id) =>
         this.entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
 
+    /// <param name="tab">A tab of the second chat window, null for the first window of that id.</param>
+    public Entry? Find(string id, string? tab) => this.entries.FirstOrDefault(e =>
+        string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase) && (tab is null ? e.Input : e.Tabs.Contains(tab)));
+
     public void CloseAll()
     {
         foreach (var e in this.entries)
         {
-            this.closed[e.Id] = e;
+            this.Remember(e);
         }
 
         this.entries.Clear();
@@ -152,7 +165,7 @@ internal sealed class GameWindowStack
                 Size = p.Size,
                 Tabs = p.Tabs.ToList(),
                 Looks = p.Looks?.ToList<WindowLook?>() ?? new(),
-                Input = !this.entries.Any(e => e.Tabs.Count > 0),
+                Input = !this.Contains(p.WindowId),
             };
             if (p.Open)
             {

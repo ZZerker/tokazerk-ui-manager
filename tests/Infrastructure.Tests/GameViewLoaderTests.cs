@@ -113,7 +113,9 @@ public class GameViewLoaderTests
     }
 
     private static byte[] DrawLayout(RenderContext context) =>
-        [.. SceneLayout.Windows.SelectMany(placed => Draw(context, placed.WindowId))];
+        [.. SceneLayout.Windows
+            .Where(placed => ClientWindows.Find(context.Package, placed.WindowId) is null)
+            .SelectMany(placed => Draw(context, placed.WindowId))];
 
     private static SKColor[] PlayerPixels(RenderContext context)
     {

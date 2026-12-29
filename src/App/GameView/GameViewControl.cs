@@ -526,11 +526,13 @@ public sealed partial class GameViewControl : UserControl
     {
         foreach (var placed in windows)
         {
-            if (this.model.Stack.Find(placed.WindowId) is { } entry && Find(placed.WindowId) is { } def)
+            if (this.model.Stack.Find(placed.WindowId, placed.Tab) is { } entry && Find(placed.WindowId) is { } def)
             {
                 var picture = Draw(def, entry, null, false);
                 picture.Image.Dispose();
-                entry.Position = new Point(placed.X * this.scale, placed.Y * this.scale) + picture.Origin;
+                // The map window is as wide as the installed maps.
+                double x = Math.Min(placed.X * this.scale, Math.Max(0, ScreenArea.Width - picture.Size.Width));
+                entry.Position = new Point(x, placed.Y * this.scale) + picture.Origin;
             }
         }
     }
@@ -546,9 +548,9 @@ public sealed partial class GameViewControl : UserControl
             window.WindowId,
             window.X * this.scale,
             window.Y * this.scale,
-            true,
+            window.Open,
             window is { Width: { } width, Height: { } height } ? (width * this.scale, height * this.scale) : null,
-            [])));
+            window.Tab is { } tab ? [tab] : [])));
     }
 
     /// <summary>The arrangement of the options, or the main menu when the package has none of it.</summary>

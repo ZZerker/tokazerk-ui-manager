@@ -1,6 +1,16 @@
 namespace TokaZerkUIConfig.Domain;
 
-public sealed record SceneWindow(string WindowId, int X, int Y, int? Width = null, int? Height = null, ScenePlayer? Player = null);
+/// <param name="Tab">The tab of a second chat window, null for all others.</param>
+/// <param name="Open">False for a window that only has its place here until it is opened.</param>
+public sealed record SceneWindow(
+    string WindowId,
+    int X,
+    int Y,
+    int? Width = null,
+    int? Height = null,
+    ScenePlayer? Player = null,
+    string? Tab = null,
+    bool Open = true);
 
 public sealed record ScenePlayer(int X, int Y);
 
@@ -11,9 +21,17 @@ public static class SceneLayout
 
     private static readonly SceneWindow HudSummary = new(NEW_SUMMARY, 728, 525);
 
+    /// <summary>Back to front.</summary>
     public static IReadOnlyList<SceneWindow> Windows { get; } =
     [
+        // Behind all others, because the large maps leave no free place.
+        new SceneWindow("map_window", 1206, 40),
         new SceneWindow("chat", 4, 796, 480, 280),
+        new SceneWindow("chat", 4, 612, 480, 180, Tab: "Combat"),
+        new SceneWindow("quickbar4", 1042, 804, Open: false),
+        new SceneWindow("quickbar3", 1042, 846),
+        new SceneWindow("quickbar2", 1042, 888),
+        new SceneWindow("quickbar", 1042, 930),
         new SceneWindow(NEW_SUMMARY, 492, 911),
         new SceneWindow("float_champ_exp_window", 492, 1005),
         new SceneWindow("float_level_exp_window", 492, 1029),
@@ -21,7 +39,7 @@ public static class SceneLayout
         new SceneWindow("custom15_window", 704, 866),
         new SceneWindow("custom6_window", 704, 924),
         new SceneWindow("summary", 704, 996),
-        new SceneWindow("custom2_window", 850, 820),
+        new SceneWindow("custom2_window", 850, 760),
         new SceneWindow("custom7_window", 1000, 974),
         new SceneWindow("new_group_window", 1572, 660),
         new SceneWindow("custom10_window", 1647, 818),
