@@ -34,7 +34,7 @@ public class VariantTableTests
     {
         var variant = VariantTable.Get(VariantKind.FloatingBars);
 
-        Assert.Equal(10, variant.TargetFiles.Count);
+        Assert.Equal(9, variant.TargetFiles.Count);
         Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: null, Label: "Round" });
         Assert.Contains(variant.Choices, c => c is { Id: "square", SourceFolder: "Options/FloatingBars/square" });
     }
@@ -57,8 +57,17 @@ public class VariantTableTests
     [Theory]
     [InlineData(VariantKind.Summary, "default", "Options/FloatingBars/square")]
     [InlineData(VariantKind.Summary, "compact", "Options/Summary/Compact/square")]
+    [InlineData(VariantKind.Summary, "compact_purple", "Options/Summary/Compact/purple")]
+    [InlineData(VariantKind.Summary, "wide", "Options/Summary/Wide/blue")]
     [InlineData(VariantKind.NewSummary, "default", "Options/FloatingBars/square")]
     [InlineData(VariantKind.NewSummary, "hud", "Options/HUD")]
+    [InlineData(VariantKind.GroupBuffs, "wide", "Options/GroupBuffs/wide")]
+    [InlineData(VariantKind.PetWindow, "default", "Options/FloatingBars/square")]
+    [InlineData(VariantKind.PetWindow, "small", "Options/PetWindow/Small/square")]
+    [InlineData(VariantKind.PetWindow, "wide", "Options/PetWindow/Wide/square")]
+    [InlineData(VariantKind.FloatingTarget, "default", null)]
+    [InlineData(VariantKind.FloatingTarget, "buttons", "Options/floatTargetWindow/Buttons/square")]
+    [InlineData(VariantKind.HealersHelper, "buffs", "Options/HealersHelper/Buffs")]
     [InlineData(VariantKind.MapPointer, "default", null)]
     public void Resolve_WithSquareBars_UsesTheSquareFilesWhereTheyExist(VariantKind kind, string choiceId, string? expectedFolder)
     {

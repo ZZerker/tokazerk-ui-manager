@@ -48,9 +48,15 @@ When a new UI or new maps are out, the manager tells you at the start. Your font
 |---|---|
 | Floating bars | Round or square ends |
 | Target window | Blue or purple |
-| Summary window | Normal or compact |
+| Summary window | Normal, compact or wide, each with a blue or purple target bar |
 | New Summary window | Normal or HUD |
 | Performance meter | Normal or signal bars |
+| Group buffs | Normal or wide (four members side by side) |
+| Healers Helper | Normal, with buffs, with your target in the middle, or with colours and patterns for colour-blind players |
+| Mini group | Two columns, horizontal or one column |
+| Floating target | HUD or a small window with buttons (Face, Follow, Stick, Invite, Assist, Attack) |
+| Pet window | Normal, small or wide |
+| Mini stats and resists | Three columns or one |
 | Your arrow on the maps | Pink, red or the classic red drop |
 | War map symbols | 3D or classic |
 

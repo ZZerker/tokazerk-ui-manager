@@ -8,12 +8,12 @@ public class SceneLayoutTests
     [Theory]
     [InlineData(VariantChoice.DEFAULT_ID)]
     [InlineData(VariantTable.HUD_SUMMARY_ID)]
-    public void For_NeverShowsTheFloatTargetWindow_BecauseItLooksLikeTheHud(string newSummary)
+    public void For_KeepsTheFloatTargetWindowClosed_BecauseItLooksLikeTheHud(string newSummary)
     {
-        var windows = SceneLayout.For(new VariantSelection(NewSummary: newSummary)).Select(window => window.WindowId).ToList();
+        var windows = SceneLayout.For(new VariantSelection(NewSummary: newSummary)).ToList();
 
-        Assert.DoesNotContain("float_target_window", windows);
-        Assert.Single(windows, "new_summary_window");
+        Assert.False(Assert.Single(windows, window => window.WindowId == "float_target_window").Open);
+        Assert.Single(windows, window => window.WindowId == "new_summary_window");
     }
 
     [Theory]

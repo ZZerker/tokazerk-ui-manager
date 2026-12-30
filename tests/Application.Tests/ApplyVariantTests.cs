@@ -43,8 +43,9 @@ public class ApplyVariantTests
         var result = await useCase.ExecuteAsync("custom", VariantKind.FloatingBars, "square", CancellationToken.None);
 
         Assert.True(result.Success);
-        Assert.Equal([VariantKind.FloatingBars, VariantKind.TargetWindow, VariantKind.Summary, VariantKind.NewSummary], variantStore.Applied.Select(a => a.Variant.Kind));
-        Assert.All(variantStore.Applied, a => Assert.Equal("Options/FloatingBars/square", a.Choice.SourceFolder));
+        Assert.Equal([VariantKind.FloatingBars, VariantKind.TargetWindow, VariantKind.Summary, VariantKind.NewSummary, VariantKind.FloatingTarget, VariantKind.PetWindow], variantStore.Applied.Select(a => a.Variant.Kind));
+        // Only the floating target with buttons has square bars, the HUD stays as it is.
+        Assert.All(variantStore.Applied, a => Assert.Equal(a.Variant.Kind == VariantKind.FloatingTarget ? null : "Options/FloatingBars/square", a.Choice.SourceFolder));
         Assert.Equal("square", settingsRepository.Stored?.Variants.FloatingBars);
     }
 

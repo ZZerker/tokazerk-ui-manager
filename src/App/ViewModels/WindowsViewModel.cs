@@ -54,5 +54,13 @@ public sealed partial class WindowsViewModel : SectionViewModel
         var isPurpleBesideSquareBars = selection is { FloatingBars: VariantTable.SQUARE_BARS_ID, TargetWindow: VariantTable.PURPLE_TARGET_ID };
         this.Options.Single(option => option.Kind == VariantKind.TargetWindow).Hint =
             isPurpleBesideSquareBars ? "The purple target window is only available with round ends." : null;
+
+        var isPurpleSummaryBesideSquareBars = selection is
+        {
+            FloatingBars: VariantTable.SQUARE_BARS_ID,
+            Summary: VariantTable.PURPLE_SUMMARY_ID or VariantTable.PURPLE_COMPACT_SUMMARY_ID,
+        };
+        this.Options.Single(option => option.Kind == VariantKind.Summary).Hint =
+            isPurpleSummaryBesideSquareBars ? "With a purple target this window is only available with round ends." : null;
     }
 }

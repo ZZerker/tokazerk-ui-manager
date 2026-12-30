@@ -7,6 +7,12 @@ public enum VariantKind
     Summary,
     NewSummary,
     PerformanceMeter,
+    GroupBuffs,
+    HealersHelper,
+    MiniGroup,
+    FloatingTarget,
+    PetWindow,
+    MiniStats,
     MapPointer,
     WarMap,
     WarMapSymbols,
@@ -42,9 +48,23 @@ public static class VariantTable
 {
     public const string PURPLE_TARGET_ID = "purple";
     public const string SQUARE_BARS_ID = "square";
+    public const string PURPLE_SUMMARY_ID = "purple";
     public const string COMPACT_SUMMARY_ID = "compact";
+    public const string PURPLE_COMPACT_SUMMARY_ID = "compact_purple";
+    public const string WIDE_SUMMARY_ID = "wide";
+    public const string PURPLE_WIDE_SUMMARY_ID = "wide_purple";
     public const string HUD_SUMMARY_ID = "hud";
     public const string SIGNAL_METER_ID = "signal";
+    public const string WIDE_BUFFS_ID = "wide";
+    public const string BUFFS_HELPER_ID = "buffs";
+    public const string TARGET_HELPER_ID = "target";
+    public const string COLORBLIND_HELPER_ID = "colorblind";
+    public const string HORIZONTAL_GROUP_ID = "horizontal";
+    public const string VERTICAL_GROUP_ID = "vertical";
+    public const string BUTTONS_TARGET_ID = "buttons";
+    public const string SMALL_PET_ID = "small";
+    public const string WIDE_PET_ID = "wide";
+    public const string SINGLE_COLUMN_STATS_ID = "single_column";
     public const string RED_POINTER_ID = "red";
     public const string CLASSIC_POINTER_ID = "red_classic";
     public const string CLASSIC_SYMBOLS_ID = "classic";
@@ -67,7 +87,6 @@ public static class VariantTable
         "float_realm_exp_window.xml",
         "custom7_window.xml",
         "new_group_window.xml",
-        "minipet_window.xml",
         "stats_group_window.xml",
     ];
 
@@ -88,8 +107,8 @@ public static class VariantTable
                 new VariantChoice(SQUARE_BARS_ID, "Square", SQUARE_BARS_FOLDER),
             ])
         {
-            // The last three have an option of their own, but follow this one.
-            WindowFiles = [.. FloatingBarFiles, "custom2_window.xml", "summary.xml", "new_summary_window.xml"],
+            // The last ones have an option of their own, but follow this one.
+            WindowFiles = [.. FloatingBarFiles, "custom2_window.xml", "summary.xml", "new_summary_window.xml", "minipet_window.xml", "float_target_window.xml"],
         },
         new Variant(
             VariantKind.TargetWindow,
@@ -105,7 +124,11 @@ public static class VariantTable
             ["summary.xml"],
             [
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null, SQUARE_BARS_FOLDER),
+                new VariantChoice(PURPLE_SUMMARY_ID, "Normal, purple target", "Options/Summary/purple"),
                 new VariantChoice(COMPACT_SUMMARY_ID, "Compact", "Options/Summary/Compact", "Options/Summary/Compact/square"),
+                new VariantChoice(PURPLE_COMPACT_SUMMARY_ID, "Compact, purple target", "Options/Summary/Compact/purple"),
+                new VariantChoice(WIDE_SUMMARY_ID, "Wide", "Options/Summary/Wide/blue"),
+                new VariantChoice(PURPLE_WIDE_SUMMARY_ID, "Wide, purple target", "Options/Summary/Wide/purple"),
             ]),
         new Variant(
             VariantKind.NewSummary,
@@ -122,6 +145,58 @@ public static class VariantTable
             [
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null),
                 new VariantChoice(SIGNAL_METER_ID, "Signal bars", "Options/Performance"),
+            ]),
+        new Variant(
+            VariantKind.GroupBuffs,
+            "Group buffs",
+            ["group_buffs.xml"],
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null),
+                new VariantChoice(WIDE_BUFFS_ID, "Wide", "Options/GroupBuffs/wide"),
+            ]),
+        new Variant(
+            VariantKind.HealersHelper,
+            "Healers Helper",
+            ["custom10_window.xml"],
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null),
+                new VariantChoice(BUFFS_HELPER_ID, "With buffs", "Options/HealersHelper/Buffs"),
+                new VariantChoice(TARGET_HELPER_ID, "Target in the middle", "Options/HealersHelper/Target"),
+                new VariantChoice(COLORBLIND_HELPER_ID, "Colour-blind", "Options/HealersHelper/Colorblind"),
+            ]),
+        new Variant(
+            VariantKind.MiniGroup,
+            "Mini group",
+            ["minigroup_window.xml"],
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Two columns", null),
+                new VariantChoice(HORIZONTAL_GROUP_ID, "Horizontal", "Options/MiniGroup/Horizontal"),
+                new VariantChoice(VERTICAL_GROUP_ID, "One column", "Options/MiniGroup/Vertical"),
+            ]),
+        new Variant(
+            VariantKind.FloatingTarget,
+            "Floating target",
+            ["float_target_window.xml"],
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "HUD", null),
+                new VariantChoice(BUTTONS_TARGET_ID, "With buttons", "Options/floatTargetWindow/Buttons", "Options/floatTargetWindow/Buttons/square"),
+            ]),
+        new Variant(
+            VariantKind.PetWindow,
+            "Pet window",
+            ["minipet_window.xml"],
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null, SQUARE_BARS_FOLDER),
+                new VariantChoice(SMALL_PET_ID, "Small", "Options/PetWindow/Small", "Options/PetWindow/Small/square"),
+                new VariantChoice(WIDE_PET_ID, "Wide", "Options/PetWindow/Wide", "Options/PetWindow/Wide/square"),
+            ]),
+        new Variant(
+            VariantKind.MiniStats,
+            "Mini stats and resists",
+            ["custom6_window.xml", "custom15_window.xml"],
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Three columns", null),
+                new VariantChoice(SINGLE_COLUMN_STATS_ID, "One column", "Options/MiniStats/SingleColumn"),
             ]),
         new Variant(
             VariantKind.MapPointer,
