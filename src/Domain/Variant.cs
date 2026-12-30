@@ -9,6 +9,7 @@ public enum VariantKind
     PerformanceMeter,
     GroupWindow,
     GroupBuffs,
+    GroupHelper,
     HealersHelper,
     MiniGroup,
     FloatingTarget,
@@ -71,6 +72,7 @@ public static class VariantTable
     public const string BUFFS_HELPER_ID = "buffs";
     public const string TARGET_HELPER_ID = "target";
     public const string COLORBLIND_HELPER_ID = "colorblind";
+    public const string INVERTED_HELPER_ID = "inverted";
     public const string INVERTED_LIST_GROUP_ID = "list_inverted";
     public const string HEALER_GROUP_ID = "healer";
     public const string INVERTED_HEALER_GROUP_ID = "healer_inverted";
@@ -111,7 +113,6 @@ public static class VariantTable
 
     private static readonly IReadOnlyList<string> FloatingBarFiles =
     [
-        "custom7_window.xml",
         "stats_group_window.xml",
     ];
 
@@ -148,6 +149,7 @@ public static class VariantTable
                 "minipet_window.xml",
                 "float_target_window.xml",
                 "new_group_window.xml",
+                "custom7_window.xml",
             ],
         },
         new Variant(
@@ -229,6 +231,14 @@ public static class VariantTable
                 new VariantChoice(WIDE_BUFFS_ID, "Wide", "Options/GroupBuffs/wide"),
                 new VariantChoice(HORIZONTAL_ID, "One row", "Options/GroupBuffs/horizontal"),
                 new VariantChoice(VERTICAL_ID, "One column", "Options/GroupBuffs/vertical"),
+            ]),
+        new Variant(
+            VariantKind.GroupHelper,
+            "Group Helper",
+            ["custom7_window.xml"],
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null, SQUARE_BARS_FOLDER),
+                new VariantChoice(INVERTED_HELPER_ID, "Inverted", "Options/GroupHelper/Inverted", "Options/GroupHelper/Inverted/square"),
             ]),
         new Variant(
             VariantKind.HealersHelper,

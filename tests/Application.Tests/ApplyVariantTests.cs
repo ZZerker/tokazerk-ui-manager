@@ -46,7 +46,7 @@ public class ApplyVariantTests
         Assert.Equal(
             [
                 VariantKind.FloatingBars, VariantKind.FloatingBarSize, VariantKind.ExperienceBars, VariantKind.TargetWindow,
-                VariantKind.Summary, VariantKind.NewSummary, VariantKind.GroupWindow, VariantKind.FloatingTarget, VariantKind.PetWindow,
+                VariantKind.Summary, VariantKind.NewSummary, VariantKind.GroupWindow, VariantKind.GroupHelper, VariantKind.FloatingTarget, VariantKind.PetWindow,
             ],
             variantStore.Applied.Select(a => a.Variant.Kind));
         Assert.All(variantStore.Applied, a => Assert.Equal("Options/FloatingBars/square", a.Choice.SourceFolder));

@@ -57,6 +57,7 @@ The tool marks our own choice with "TokaZerk (standard)".
 | Performance meter | Normal or signal bars |
 | Floating group | List, healer (3 x 3 tiles with yourself in the middle), two columns, two rows or a slim list. Each also inverted: only the missing health is red, a full bar is invisible |
 | Group buffs | Normal, wide (four members side by side), one row or one column |
+| Group Helper | Normal or inverted: only the missing health is red, a full bar is invisible |
 | Healers Helper | Normal, wide tiles, with buffs, with your target in the middle, or with colours and patterns for colour-blind players |
 | Mini group | Two columns, horizontal or one column. The two columns and the one column also mirrored for the right edge of the screen |
 | Floating target | With buttons (Face, Follow, Stick, Invite, Assist, Attack), compact or wide |

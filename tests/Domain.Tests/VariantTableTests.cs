@@ -34,7 +34,7 @@ public class VariantTableTests
     {
         var variant = VariantTable.Get(VariantKind.FloatingBars);
 
-        Assert.Equal(2, variant.TargetFiles.Count);
+        Assert.Equal(["stats_group_window.xml"], variant.TargetFiles);
         Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: null, Label: "Round" });
         Assert.Contains(variant.Choices, c => c is { Id: "square", SourceFolder: "Options/FloatingBars/square" });
     }
@@ -74,6 +74,8 @@ public class VariantTableTests
     [InlineData(VariantKind.PetWindow, "wide", "Options/PetWindow/Wide/square")]
     [InlineData(VariantKind.FloatingTarget, "default", "Options/FloatingBars/square")]
     [InlineData(VariantKind.FloatingTarget, "wide", "Options/floatTargetWindow/Wide/square")]
+    [InlineData(VariantKind.GroupHelper, "default", "Options/FloatingBars/square")]
+    [InlineData(VariantKind.GroupHelper, "inverted", "Options/GroupHelper/Inverted/square")]
     [InlineData(VariantKind.HealersHelper, "wide", "Options/HealersHelper/Wide")]
     [InlineData(VariantKind.HealersHelper, "buffs", "Options/HealersHelper/Buffs")]
     [InlineData(VariantKind.MapPointer, "default", null)]

@@ -27,7 +27,8 @@ public sealed record VariantSelection(
     string StatusWindow = VariantChoice.DEFAULT_ID,
     string Clock = VariantChoice.DEFAULT_ID,
     string Money = VariantChoice.DEFAULT_ID,
-    string GroupWindow = VariantChoice.DEFAULT_ID)
+    string GroupWindow = VariantChoice.DEFAULT_ID,
+    string GroupHelper = VariantChoice.DEFAULT_ID)
 {
     public VariantSelection For(ServerKind server) => this with { WarMap = VariantTable.WarMapFor(server) };
 
@@ -40,6 +41,7 @@ public sealed record VariantSelection(
         VariantKind.PerformanceMeter => this.PerformanceMeter,
         VariantKind.GroupWindow => this.GroupWindow,
         VariantKind.GroupBuffs => this.GroupBuffs,
+        VariantKind.GroupHelper => this.GroupHelper,
         VariantKind.HealersHelper => this.HealersHelper,
         VariantKind.MiniGroup => this.MiniGroup,
         VariantKind.FloatingTarget => this.FloatingTarget,
@@ -70,6 +72,7 @@ public sealed record VariantSelection(
         VariantKind.PerformanceMeter => this with { PerformanceMeter = choiceId },
         VariantKind.GroupWindow => this with { GroupWindow = choiceId },
         VariantKind.GroupBuffs => this with { GroupBuffs = choiceId },
+        VariantKind.GroupHelper => this with { GroupHelper = choiceId },
         VariantKind.HealersHelper => this with { HealersHelper = choiceId },
         VariantKind.MiniGroup => this with { MiniGroup = choiceId },
         VariantKind.FloatingTarget => this with { FloatingTarget = choiceId },
