@@ -8,7 +8,7 @@ public class SceneLayoutTests
     [Theory]
     [InlineData(VariantChoice.DEFAULT_ID)]
     [InlineData(VariantTable.HUD_SUMMARY_ID)]
-    public void For_KeepsTheFloatTargetWindowClosed_BecauseItLooksLikeTheHud(string newSummary)
+    public void For_KeepsTheFloatTargetWindowClosed_BecauseOtherWindowsShowTheTarget(string newSummary)
     {
         var windows = SceneLayout.For(new VariantSelection(NewSummary: newSummary)).ToList();
 

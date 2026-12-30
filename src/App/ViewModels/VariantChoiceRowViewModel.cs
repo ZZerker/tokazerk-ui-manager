@@ -1,5 +1,6 @@
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using TokaZerkUIConfig.Domain;
 
 namespace TokaZerkUIConfig.App.ViewModels;
 
@@ -11,6 +12,8 @@ public sealed partial class VariantChoiceRowViewModel(
     public string Id { get; } = id;
 
     public string Label { get; } = label;
+
+    public bool IsDefault => this.Id == VariantChoice.DEFAULT_ID;
 
     [ObservableProperty]
     private bool isSelected;

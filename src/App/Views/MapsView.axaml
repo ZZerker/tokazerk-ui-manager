@@ -19,9 +19,16 @@
                         AutomationProperties.Name="Map size">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:MapPackChoiceViewModel">
-                <RadioButton Content="{Binding Label}"
+                <RadioButton AutomationProperties.Name="{Binding Label}"
                              GroupName="MapPackSize"
-                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                             IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Label}" />
+                    <TextBlock Text="TokaZerk (standard)"
+                               IsVisible="{Binding IsDefault}"
+                               Foreground="{DynamicResource AccentBrush}" />
+                  </StackPanel>
+                </RadioButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -35,9 +42,16 @@
                         AutomationProperties.Name="Map labels">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:MapPackChoiceViewModel">
-                <RadioButton Content="{Binding Label}"
+                <RadioButton AutomationProperties.Name="{Binding Label}"
                              GroupName="MapPackLabels"
-                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                             IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Label}" />
+                    <TextBlock Text="TokaZerk (standard)"
+                               IsVisible="{Binding IsDefault}"
+                               Foreground="{DynamicResource AccentBrush}" />
+                  </StackPanel>
+                </RadioButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -51,9 +65,16 @@
                         AutomationProperties.Name="War maps">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:MapPackChoiceViewModel">
-                <RadioButton Content="{Binding Label}"
+                <RadioButton AutomationProperties.Name="{Binding Label}"
                              GroupName="WarMapNames"
-                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                             IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Label}" />
+                    <TextBlock Text="TokaZerk (standard)"
+                               IsVisible="{Binding IsDefault}"
+                               Foreground="{DynamicResource AccentBrush}" />
+                  </StackPanel>
+                </RadioButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

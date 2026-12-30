@@ -25,7 +25,7 @@ public class VariantTableTests
         var variant = VariantTable.Get(VariantKind.TargetWindow);
 
         Assert.Equal(["custom2_window.xml"], variant.TargetFiles);
-        Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: "Options/TargetWindow/blue(TokaZerk)", Label: "Blue (TokaZerk)" });
+        Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: "Options/TargetWindow/blue(TokaZerk)", Label: "Blue" });
         Assert.Contains(variant.Choices, c => c is { Id: "purple", SourceFolder: "Options/TargetWindow/purple" });
     }
 
@@ -34,7 +34,7 @@ public class VariantTableTests
     {
         var variant = VariantTable.Get(VariantKind.FloatingBars);
 
-        Assert.Equal(9, variant.TargetFiles.Count);
+        Assert.Equal(2, variant.TargetFiles.Count);
         Assert.Contains(variant.Choices, c => c is { Id: "default", SourceFolder: null, Label: "Round" });
         Assert.Contains(variant.Choices, c => c is { Id: "square", SourceFolder: "Options/FloatingBars/square" });
     }
@@ -61,12 +61,20 @@ public class VariantTableTests
     [InlineData(VariantKind.Summary, "wide", "Options/Summary/Wide/blue")]
     [InlineData(VariantKind.NewSummary, "default", "Options/FloatingBars/square")]
     [InlineData(VariantKind.NewSummary, "hud", "Options/HUD")]
+    [InlineData(VariantKind.GroupWindow, "default", "Options/FloatingBars/square")]
+    [InlineData(VariantKind.GroupWindow, "healer", "Options/GroupWindow/Healer/square")]
+    [InlineData(VariantKind.GroupWindow, "list_inverted", "Options/GroupWindow/List/Inverted/square")]
     [InlineData(VariantKind.GroupBuffs, "wide", "Options/GroupBuffs/wide")]
+    [InlineData(VariantKind.FloatingBarSize, "default", "Options/FloatingBars/square")]
+    [InlineData(VariantKind.FloatingBarSize, "medium", "Options/FloatingBars/Medium/square")]
+    [InlineData(VariantKind.ExperienceBars, "compact", "Options/Experience/Compact/square")]
+    [InlineData(VariantKind.ExperienceBars, "segments", "Options/Experience/Segments")]
     [InlineData(VariantKind.PetWindow, "default", "Options/FloatingBars/square")]
     [InlineData(VariantKind.PetWindow, "small", "Options/PetWindow/Small/square")]
     [InlineData(VariantKind.PetWindow, "wide", "Options/PetWindow/Wide/square")]
-    [InlineData(VariantKind.FloatingTarget, "default", null)]
-    [InlineData(VariantKind.FloatingTarget, "buttons", "Options/floatTargetWindow/Buttons/square")]
+    [InlineData(VariantKind.FloatingTarget, "default", "Options/FloatingBars/square")]
+    [InlineData(VariantKind.FloatingTarget, "wide", "Options/floatTargetWindow/Wide/square")]
+    [InlineData(VariantKind.HealersHelper, "wide", "Options/HealersHelper/Wide")]
     [InlineData(VariantKind.HealersHelper, "buffs", "Options/HealersHelper/Buffs")]
     [InlineData(VariantKind.MapPointer, "default", null)]
     public void Resolve_WithSquareBars_UsesTheSquareFilesWhereTheyExist(VariantKind kind, string choiceId, string? expectedFolder)

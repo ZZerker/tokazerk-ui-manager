@@ -61,17 +61,18 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
             .Select(size => new MapPackChoiceViewModel(
                 size.ToString(CultureInfo.InvariantCulture),
                 SizeLabel(size, ServerKind.Unknown),
+                size == MapPack.Default.Size,
                 this.OnSizeSelected))
             .ToArray();
         this.LabelChoices =
         [
-            new MapPackChoiceViewModel(LABELS_KEY, "With labels", this.OnLabelsSelected),
-            new MapPackChoiceViewModel(NO_LABELS_KEY, "Without labels", this.OnLabelsSelected),
+            new MapPackChoiceViewModel(LABELS_KEY, "With labels", MapPack.Default.Labels, this.OnLabelsSelected),
+            new MapPackChoiceViewModel(NO_LABELS_KEY, "Without labels", !MapPack.Default.Labels, this.OnLabelsSelected),
         ];
         this.WarMapChoices =
         [
-            new MapPackChoiceViewModel(LABELS_KEY, "With zone names (default)", _ => this.OnWarMapsSelected(true)),
-            new MapPackChoiceViewModel(NO_LABELS_KEY, "Without zone names", _ => this.OnWarMapsSelected(false)),
+            new MapPackChoiceViewModel(LABELS_KEY, "With zone names", UiSettings.Default.Variants.WarMapZoneNames, _ => this.OnWarMapsSelected(true)),
+            new MapPackChoiceViewModel(NO_LABELS_KEY, "Without zone names", !UiSettings.Default.Variants.WarMapZoneNames, _ => this.OnWarMapsSelected(false)),
         ];
         this.SelectPack(MapPack.Default);
         this.SelectWarMaps(new WarMapSet(UiSettings.Default.Variants.WarMapZoneNames));
@@ -385,7 +386,7 @@ public sealed partial class MapsViewModel : SectionViewModel, IDisposable
     }
 
     private static string SizeLabel(int size, ServerKind server) =>
-        $"{size} px, {MapPackTable.ApproximateMegabytes(size, server)} MB{(size == MapPack.Default.Size ? " (default)" : string.Empty)}";
+        $"{size} px, {MapPackTable.ApproximateMegabytes(size, server)} MB";
 
     private void OnSizeSelected(MapPackChoiceViewModel selected)
     {
