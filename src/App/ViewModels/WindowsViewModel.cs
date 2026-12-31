@@ -35,7 +35,7 @@ public sealed partial class WindowsViewModel : SectionViewModel
         this.server = server;
         foreach (var option in this.Options)
         {
-            option.Load(state.Settings.Variants.Get(option.Kind));
+            option.Load(state.Settings.Variants.Get(option.Kind), state.MissingChoices);
         }
 
         this.ShowHints();
@@ -51,6 +51,18 @@ public sealed partial class WindowsViewModel : SectionViewModel
     private void ShowHints()
     {
         var selection = this.Selection;
+        var isColourBlind = selection.ColourBlind == VariantTable.COLOUR_BLIND_ON_ID;
+        foreach (var option in this.Options)
+        {
+            option.ShowColourBlindMode(isColourBlind);
+        }
+
+        // The purple choices below are replaced then.
+        if (isColourBlind)
+        {
+            return;
+        }
+
         var isPurpleBesideSquareBars = selection is { FloatingBars: VariantTable.SQUARE_BARS_ID, TargetWindow: VariantTable.PURPLE_TARGET_ID };
         this.Options.Single(option => option.Kind == VariantKind.TargetWindow).Hint =
             isPurpleBesideSquareBars ? "The purple target window is only available with round ends." : null;

@@ -2,6 +2,7 @@ namespace TokaZerkUIConfig.Domain;
 
 public enum VariantKind
 {
+    ColourBlind,
     TargetWindow,
     FloatingBars,
     Summary,
@@ -16,6 +17,10 @@ public enum VariantKind
     PetWindow,
     MiniStats,
     FloatingBarSize,
+    HealthColour,
+    PowerColour,
+    EnduranceColour,
+    TargetColour,
     ExperienceBars,
     Compass,
     Concentration,
@@ -34,7 +39,13 @@ public sealed record VariantChoice(string Id, string Label, string? SourceFolder
 {
     public const string DEFAULT_ID = "default";
 
-    public IEnumerable<string> SourceFolders => new[] { this.SourceFolder, this.SquareBarsFolder, this.OldFrontiersFolder }.OfType<string>();
+    /// <summary>The files of this choice in colour-blind mode, if they differ.</summary>
+    public string? ColourBlindFolder { get; init; }
+
+    /// <summary>The choice that takes its place in colour-blind mode. Null if this one can be used there too.</summary>
+    public string? ColourBlindReplacementId { get; init; }
+
+    public IEnumerable<string> SourceFolders => new[] { this.SourceFolder, this.SquareBarsFolder, this.OldFrontiersFolder, this.ColourBlindFolder }.OfType<string>();
 }
 
 public sealed record Variant(VariantKind Kind, string Label, IReadOnlyList<string> TargetFiles, IReadOnlyList<VariantChoice> Choices)
@@ -52,6 +63,7 @@ public sealed record Variant(VariantKind Kind, string Label, IReadOnlyList<strin
     {
         VariantKind.FloatingBars => this.Choices.Any(c => c.SquareBarsFolder is not null),
         VariantKind.WarMap => this.Choices.Any(c => c.OldFrontiersFolder is not null),
+        VariantKind.ColourBlind => this.Choices.Any(c => c.ColourBlindFolder is not null || c.ColourBlindReplacementId is not null),
         _ => false,
     };
 }
@@ -69,6 +81,7 @@ public static class VariantTable
     public const string SIGNAL_METER_ID = "signal";
     public const string WIDE_BUFFS_ID = "wide";
     public const string WIDE_HELPER_ID = "wide";
+    public const string ROW_HELPER_ID = "row";
     public const string BUFFS_HELPER_ID = "buffs";
     public const string TARGET_HELPER_ID = "target";
     public const string COLORBLIND_HELPER_ID = "colorblind";
@@ -98,12 +111,34 @@ public static class VariantTable
     public const string LONG_CONCENTRATION_ID = "long";
     public const string TRANSPARENT_CONCENTRATION_ID = "transparent";
     public const string BAR_CONCENTRATION_ID = "bar";
+    public const string BAR_COMPASS_ID = "bar";
+    public const string SMALL_BAR_COMPASS_ID = "bar_small";
+    public const string LARGE_BAR_COMPASS_ID = "bar_large";
+    public const string CLEAR_BAR_COMPASS_ID = "bar_clear";
+    public const string SMALL_CLEAR_BAR_COMPASS_ID = "bar_clear_small";
+    public const string LARGE_CLEAR_BAR_COMPASS_ID = "bar_clear_large";
+    public const string INFO_MONEY_ID = "info";
+    public const string RING_COMPASS_ID = "ring";
+    public const string SMALL_RING_COMPASS_ID = "ring_small";
+    public const string LARGE_RING_COMPASS_ID = "ring_large";
+    public const string CLEAR_COMPASS_ID = "ring_clear";
+    public const string SMALL_CLEAR_COMPASS_ID = "ring_clear_small";
+    public const string LARGE_CLEAR_COMPASS_ID = "ring_clear_large";
     public const string LONG_MERCHANT_ID = "long";
     public const string RED_POINTER_ID = "red";
     public const string CLASSIC_POINTER_ID = "red_classic";
     public const string CLASSIC_SYMBOLS_ID = "classic";
     public const string OLD_FRONTIERS_ID = "of";
+    public const string GREEN_BAR_ID = "green";
+    public const string BLUE_BAR_ID = "blue";
+    public const string PURPLE_BAR_ID = "purple";
+    public const string YELLOW_BAR_ID = "yellow";
+    public const string ORANGE_BAR_ID = "orange";
+    public const string RED_BAR_ID = "red";
 
+    public const string COLOUR_BLIND_ON_ID = "on";
+
+    private const string COLOUR_BLIND_FOLDER = "Options/Colorblind";
     private const string SQUARE_BARS_FOLDER = "Options/FloatingBars/square";
     private const string OLD_FRONTIERS_FOLDER = "Options/RealmWar/OF";
 
@@ -124,6 +159,61 @@ public static class VariantTable
 
     public static IReadOnlyList<Variant> All { get; } =
     [
+        // First, because an update of the UI without these files turns it off before the options that follow it are applied.
+        new Variant(
+            VariantKind.ColourBlind,
+            "Colour-blind mode",
+            BarTextures(
+                "endurance",
+                "group_parts",
+                "grouphelper",
+                "grouptile",
+                "healer",
+                "healer_buffs",
+                "healer_colorblind",
+                "healer_target",
+                "health",
+                "minigroup",
+                "minigroup_mirrored",
+                "round_group_endurance",
+                "round_group_health",
+                "round_group_health_inverted",
+                "round_group_slim",
+                "round_group_slim_inverted",
+                "round_group_tile",
+                "round_group_tile_inverted",
+                "round_pet_health",
+                "round_tab_endurance",
+                "round_tab_health",
+                "round_tile_endurance",
+                "round_tile_health",
+                "round_tile_health_inverted",
+                "square_group_health_inverted",
+                "square_group_slim_inverted",
+                "square_group_tile_inverted",
+                "square_tile_health_inverted"),
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Off", null),
+                new VariantChoice(COLOUR_BLIND_ON_ID, "On", COLOUR_BLIND_FOLDER),
+            ])
+        {
+            // The colours of your own bars and the target have options of their own, but follow this one.
+            WindowFiles =
+            [
+                "custom2_window.xml",
+                "custom5_window.xml",
+                "custom7_window.xml",
+                "custom10_window.xml",
+                "custom16_window.xml",
+                "float_target_window.xml",
+                "minigroup_window.xml",
+                "minipet_window.xml",
+                "new_group_window.xml",
+                "new_summary_window.xml",
+                "stats_group_window.xml",
+                "summary.xml",
+            ],
+        },
         new Variant(
             VariantKind.FloatingBars,
             "Floating bars",
@@ -162,6 +252,57 @@ public static class VariantTable
                 new VariantChoice(SMALL_ID, "Small", "Options/FloatingBars/Small", "Options/FloatingBars/Small/square"),
             ]),
         new Variant(
+            VariantKind.HealthColour,
+            "Health bar colour",
+            BarTextures("round_health", "round_health_23", "round_health_13", "round_health_9", "round_health_small", "hud_health", "own_health"),
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Red", null) { ColourBlindFolder = COLOUR_BLIND_FOLDER },
+                new VariantChoice(GREEN_BAR_ID, "Green", "Options/BarColors/Health/green") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+                new VariantChoice(BLUE_BAR_ID, "Blue", "Options/BarColors/Health/blue") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+                new VariantChoice(PURPLE_BAR_ID, "Purple", "Options/BarColors/Health/purple") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+            ])
+        {
+            WindowFiles = ["custom5_window.xml", "summary.xml", "new_summary_window.xml"],
+        },
+        new Variant(
+            VariantKind.PowerColour,
+            "Power bar colour",
+            BarTextures("round_power", "round_power_11", "round_power_13", "round_power_9", "round_power_small", "round_power_half", "hud_power", "own_power"),
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Yellow", null),
+                new VariantChoice(BLUE_BAR_ID, "Blue", "Options/BarColors/Power/blue") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+                new VariantChoice(PURPLE_BAR_ID, "Purple", "Options/BarColors/Power/purple") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+            ])
+        {
+            WindowFiles = ["custom17_window.xml", "summary.xml", "new_summary_window.xml"],
+        },
+        new Variant(
+            VariantKind.EnduranceColour,
+            "Endurance bar colour",
+            BarTextures("round_endurance", "round_endurance_11", "round_endurance_13", "round_endurance_9", "round_endurance_small", "round_endurance_half", "hud_endurance", "own_endurance"),
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Green", null) { ColourBlindFolder = COLOUR_BLIND_FOLDER },
+                new VariantChoice(YELLOW_BAR_ID, "Yellow", "Options/BarColors/Endurance/yellow") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+                new VariantChoice(ORANGE_BAR_ID, "Orange", "Options/BarColors/Endurance/orange") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+            ])
+        {
+            WindowFiles = ["custom16_window.xml", "summary.xml", "new_summary_window.xml"],
+        },
+        new Variant(
+            VariantKind.TargetColour,
+            "Target bar colour",
+            BarTextures("round_target", "round_target_wide", "round_target_compact", "round_target_9", "hud_target", "own_target"),
+            [
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Blue", null) { ColourBlindFolder = COLOUR_BLIND_FOLDER },
+                new VariantChoice(PURPLE_BAR_ID, "Purple", "Options/BarColors/Target/purple") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+                new VariantChoice(RED_BAR_ID, "Red", "Options/BarColors/Target/red") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+                new VariantChoice(GREEN_BAR_ID, "Green", "Options/BarColors/Target/green") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+                new VariantChoice(ORANGE_BAR_ID, "Orange", "Options/BarColors/Target/orange") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
+            ])
+        {
+            WindowFiles = ["custom2_window.xml", "float_target_window.xml", "summary.xml", "new_summary_window.xml"],
+        },
+        new Variant(
             VariantKind.ExperienceBars,
             "Experience bars",
             ["float_champ_exp_window.xml", "float_level_exp_window.xml", "float_realm_exp_window.xml"],
@@ -176,7 +317,7 @@ public static class VariantTable
             ["custom2_window.xml"],
             [
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Blue", "Options/TargetWindow/blue(TokaZerk)", SQUARE_BARS_FOLDER),
-                new VariantChoice(PURPLE_TARGET_ID, "Purple", "Options/TargetWindow/purple"),
+                new VariantChoice(PURPLE_TARGET_ID, "Purple", "Options/TargetWindow/purple") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
             ]),
         new Variant(
             VariantKind.Summary,
@@ -184,11 +325,11 @@ public static class VariantTable
             ["summary.xml"],
             [
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null, SQUARE_BARS_FOLDER),
-                new VariantChoice(PURPLE_SUMMARY_ID, "Normal, purple target", "Options/Summary/purple"),
+                new VariantChoice(PURPLE_SUMMARY_ID, "Normal, purple target", "Options/Summary/purple") { ColourBlindReplacementId = VariantChoice.DEFAULT_ID },
                 new VariantChoice(COMPACT_SUMMARY_ID, "Compact", "Options/Summary/Compact", "Options/Summary/Compact/square"),
-                new VariantChoice(PURPLE_COMPACT_SUMMARY_ID, "Compact, purple target", "Options/Summary/Compact/purple"),
+                new VariantChoice(PURPLE_COMPACT_SUMMARY_ID, "Compact, purple target", "Options/Summary/Compact/purple") { ColourBlindReplacementId = COMPACT_SUMMARY_ID },
                 new VariantChoice(WIDE_SUMMARY_ID, "Wide", "Options/Summary/Wide/blue"),
-                new VariantChoice(PURPLE_WIDE_SUMMARY_ID, "Wide, purple target", "Options/Summary/Wide/purple"),
+                new VariantChoice(PURPLE_WIDE_SUMMARY_ID, "Wide, purple target", "Options/Summary/Wide/purple") { ColourBlindReplacementId = WIDE_SUMMARY_ID },
             ]),
         new Variant(
             VariantKind.NewSummary,
@@ -246,6 +387,7 @@ public static class VariantTable
             ["custom10_window.xml"],
             [
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null),
+                new VariantChoice(ROW_HELPER_ID, "One row", "Options/HealersHelper/Row"),
                 new VariantChoice(WIDE_HELPER_ID, "Wide tiles", "Options/HealersHelper/Wide"),
                 new VariantChoice(BUFFS_HELPER_ID, "With buffs", "Options/HealersHelper/Buffs"),
                 new VariantChoice(TARGET_HELPER_ID, "Target in the middle", "Options/HealersHelper/Target"),
@@ -293,9 +435,21 @@ public static class VariantTable
             "Compass",
             ["compass.xml"],
             [
-                new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null),
-                new VariantChoice(SMALL_ID, "Small", "Options/Compass/Small"),
-                new VariantChoice(LARGE_ID, "Large", "Options/Compass/Large"),
+                new VariantChoice(VariantChoice.DEFAULT_ID, "Round", null),
+                new VariantChoice(SMALL_ID, "Round, small", "Options/Compass/Small"),
+                new VariantChoice(LARGE_ID, "Round, large", "Options/Compass/Large"),
+                new VariantChoice(BAR_COMPASS_ID, "Bar", "Options/Compass/Bar"),
+                new VariantChoice(SMALL_BAR_COMPASS_ID, "Bar, small", "Options/Compass/Bar/Small"),
+                new VariantChoice(LARGE_BAR_COMPASS_ID, "Bar, large", "Options/Compass/Bar/Large"),
+                new VariantChoice(CLEAR_BAR_COMPASS_ID, "Transparent bar", "Options/Compass/BarClear"),
+                new VariantChoice(SMALL_CLEAR_BAR_COMPASS_ID, "Transparent bar, small", "Options/Compass/BarClear/Small"),
+                new VariantChoice(LARGE_CLEAR_BAR_COMPASS_ID, "Transparent bar, large", "Options/Compass/BarClear/Large"),
+                new VariantChoice(RING_COMPASS_ID, "3D ring", "Options/Compass/Ring"),
+                new VariantChoice(SMALL_RING_COMPASS_ID, "3D ring, small", "Options/Compass/Ring/Small"),
+                new VariantChoice(LARGE_RING_COMPASS_ID, "3D ring, large", "Options/Compass/Ring/Large"),
+                new VariantChoice(CLEAR_COMPASS_ID, "Transparent ring", "Options/Compass/RingClear"),
+                new VariantChoice(SMALL_CLEAR_COMPASS_ID, "Transparent ring, small", "Options/Compass/RingClear/Small"),
+                new VariantChoice(LARGE_CLEAR_COMPASS_ID, "Transparent ring, large", "Options/Compass/RingClear/Large"),
             ]),
         new Variant(
             VariantKind.Concentration,
@@ -357,6 +511,7 @@ public static class VariantTable
             [
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Small", null),
                 new VariantChoice(LARGE_ID, "Large", "Options/Money/Large"),
+                new VariantChoice(INFO_MONEY_ID, "With ping and FPS", "Options/Money/Info"),
             ]),
         new Variant(
             VariantKind.MapPointer,
@@ -392,16 +547,25 @@ public static class VariantTable
         },
     ];
 
+    // The bars of the player and the target have textures of their own, so a colour does not change the group windows.
+    private static IReadOnlyList<string> BarTextures(params string[] names) =>
+        names.Select(name => $"assets/tokazerk/tokazerk_{name}.tga").ToArray();
+
     public static Variant Get(VariantKind kind) => All.First(v => v.Kind == kind);
 
     public static VariantChoice Resolve(Variant variant, VariantSelection selection)
     {
         var choiceId = selection.Get(variant.Kind);
         var choice = variant.Choices.FirstOrDefault(c => c.Id == choiceId) ?? variant.Default;
+        var isColourBlind = selection.ColourBlind == COLOUR_BLIND_ON_ID;
+        if (isColourBlind && choice.ColourBlindReplacementId is { } replacementId)
+        {
+            choice = variant.Choices.First(c => c.Id == replacementId);
+        }
 
         var squareFolder = selection.FloatingBars == SQUARE_BARS_ID ? choice.SquareBarsFolder : null;
         var oldFrontiersFolder = selection.WarMap == OLD_FRONTIERS_ID ? choice.OldFrontiersFolder : null;
-        var linkedFolder = squareFolder ?? oldFrontiersFolder;
+        var linkedFolder = squareFolder ?? oldFrontiersFolder ?? (isColourBlind ? choice.ColourBlindFolder : null);
 
         return linkedFolder is null ? choice : choice with { SourceFolder = linkedFolder };
     }

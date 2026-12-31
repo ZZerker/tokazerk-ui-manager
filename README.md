@@ -44,12 +44,17 @@ When a new UI or new maps are out, the manager tells you at the start. Your font
 
 ### Window options
 
-The tool marks our own choice with "TokaZerk (standard)".
+The tool marks our own choice with "TokaZerk (standard)". Choices that your installed UI does not have yet are greyed out.
 
 | Option | Choices (the first one is the default) |
 |---|---|
 | Floating bars | Round or square ends |
 | Floating bar size | Health, endurance and power bar in normal, medium or small |
+| Colour-blind mode | Off or on. On, bars and group windows avoid red and green, and choices without a colour-blind version (purple targets, bar colours) are greyed out. Your own selection comes back when you turn it off |
+| Health bar colour | Red, green, blue or purple. Like the next three, for the floating bars, the Summary windows and the target windows; the group windows keep their colours |
+| Power bar colour | Yellow, blue or purple |
+| Endurance bar colour | Green, yellow or orange |
+| Target bar colour | Blue, purple, red, green or orange |
 | Experience bars | Normal, one line or segments only |
 | Target window | Blue or purple |
 | Summary window | Normal, compact or wide, each with a blue or purple target bar |
@@ -58,19 +63,19 @@ The tool marks our own choice with "TokaZerk (standard)".
 | Floating group | List, healer (3 x 3 tiles with yourself in the middle), two columns, two rows or a slim list. Each also inverted: only the missing health is red, a full bar is invisible |
 | Group buffs | Normal, wide (four members side by side), one row or one column |
 | Group Helper | Normal or inverted: only the missing health is red, a full bar is invisible |
-| Healers Helper | Normal, wide tiles, with buffs, with your target in the middle, or with colours and patterns for colour-blind players |
+| Healers Helper | Normal, wide tiles, one row, with buffs, with your target in the middle, or with colours and patterns for colour-blind players |
 | Mini group | Two columns, horizontal or one column. The two columns and the one column also mirrored for the right edge of the screen |
 | Floating target | With buttons (Face, Follow, Stick, Invite, Assist, Attack), compact or wide |
 | Pet window | Normal, small or wide |
 | Mini stats and resists | Three columns or one |
-| Compass | Normal, small or large |
+| Compass | Round, bar, transparent bar, 3D ring or transparent ring, each normal, small or large |
 | Concentration | Normal, small, long, transparent or only the bar |
 | Merchant window | Normal or long |
 | Commands | Normal, horizontal or vertical |
 | Pulse icon | Normal or small |
 | Status window | Normal or small |
 | Clock | Normal, small or large |
-| Money | Small or large |
+| Money | Small, large, or with ping and FPS |
 | Your arrow on the maps | Pink, red or the classic red drop |
 | War map symbols | 3D or classic |
 

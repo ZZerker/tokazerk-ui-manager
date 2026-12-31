@@ -59,7 +59,7 @@ public static class SceneLayout
         new SceneWindow("clock", 510, 760, Open: false),
         new SceneWindow("custom9_window", 510, 790, Open: false),
         new SceneWindow("custom4_window", 510, 820, Open: false),
-        new SceneWindow("custom18_window", 750, 820, Open: false),
+        new SceneWindow("custom18_window", 860, 820, Open: false),
         new SceneWindow("concentration", 1000, 480, Open: false),
         new SceneWindow("command", 510, 330, Open: false),
         new SceneWindow("merchant", 830, 60, Open: false),
@@ -77,6 +77,7 @@ public static class SceneLayout
         NEW_SUMMARY when variants.NewSummary == VariantTable.HUD_SUMMARY_ID => HudSummary,
         // Too wide for the place beside the group window, so it goes above the HUD.
         SUMMARY when variants.Summary is VariantTable.WIDE_SUMMARY_ID or VariantTable.PURPLE_WIDE_SUMMARY_ID => window with { X = 700, Y = 450 },
+        HEALERS_HELPER when variants.HealersHelper == VariantTable.ROW_HELPER_ID => window with { X = 1390, Y = 590 },
         HEALERS_HELPER when variants.HealersHelper == VariantTable.WIDE_HELPER_ID => window with { X = 1537, Y = 967 },
         // Larger than the normal one, so they go above the group window.
         HEALERS_HELPER when variants.HealersHelper == VariantTable.BUFFS_HELPER_ID => window with { X = 1370, Y = 475 },

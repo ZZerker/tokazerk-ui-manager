@@ -6,7 +6,8 @@ namespace TokaZerkUIConfig.Application;
 public sealed class LoadCurrentState(
     ISettingsRepository settingsRepository,
     IFontDefinitionStore fontDefinitionStore,
-    IInstalledUiReader installedUiReader)
+    IInstalledUiReader installedUiReader,
+    IVariantStore variantStore)
 {
     public async Task<CurrentState> ExecuteAsync(string customPath, CancellationToken ct)
     {
@@ -54,6 +55,12 @@ public sealed class LoadCurrentState(
             fontError = ex.Message;
         }
 
-        return new CurrentState(settings, fontsInXml, installedUi, settingsError, fontError, null);
+        var missingChoices =
+            from variant in VariantTable.All
+            from choice in variant.Choices
+            where !variantStore.IsAvailable(customPath, variant, choice)
+            select (variant.Kind, choice.Id);
+
+        return new CurrentState(settings, fontsInXml, installedUi, settingsError, fontError, null) { MissingChoices = missingChoices.ToHashSet() };
     }
 }

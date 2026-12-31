@@ -79,6 +79,8 @@ public class VariantTableTests
     [InlineData(VariantKind.HealersHelper, "wide", "Options/HealersHelper/Wide")]
     [InlineData(VariantKind.HealersHelper, "buffs", "Options/HealersHelper/Buffs")]
     [InlineData(VariantKind.MapPointer, "default", null)]
+    [InlineData(VariantKind.HealthColour, "green", "Options/BarColors/Health/green")]
+    [InlineData(VariantKind.TargetColour, "default", null)]
     public void Resolve_WithSquareBars_UsesTheSquareFilesWhereTheyExist(VariantKind kind, string choiceId, string? expectedFolder)
     {
         var selection = new VariantSelection(FloatingBars: "square").With(kind, choiceId);
@@ -99,6 +101,36 @@ public class VariantTableTests
         Assert.Equal(expectedMap, VariantTable.Resolve(VariantTable.Get(VariantKind.WarMap), selection).SourceFolder);
         Assert.Equal(expectedSymbols, VariantTable.Resolve(VariantTable.Get(VariantKind.WarMapSymbols), selection).SourceFolder);
         Assert.DoesNotContain(VariantTable.Selectable, variant => variant.Kind == VariantKind.WarMap);
+    }
+
+    [Theory]
+    [InlineData(VariantKind.TargetWindow, "purple", "default", "Options/TargetWindow/blue(TokaZerk)")]
+    [InlineData(VariantKind.Summary, "compact_purple", "compact", "Options/Summary/Compact")]
+    [InlineData(VariantKind.Summary, "wide_purple", "wide", "Options/Summary/Wide/blue")]
+    [InlineData(VariantKind.HealthColour, "default", "default", "Options/Colorblind")]
+    [InlineData(VariantKind.HealthColour, "green", "default", "Options/Colorblind")]
+    [InlineData(VariantKind.TargetColour, "red", "default", "Options/Colorblind")]
+    [InlineData(VariantKind.PowerColour, "purple", "default", null)]
+    [InlineData(VariantKind.GroupWindow, "slim", "slim", "Options/GroupWindow/Slim")]
+    public void Resolve_InColourBlindMode_ReplacesOnlyWhatHasNoVersionForIt(VariantKind kind, string choiceId, string expectedId, string? expectedFolder)
+    {
+        var selection = new VariantSelection(ColourBlind: VariantTable.COLOUR_BLIND_ON_ID).With(kind, choiceId);
+
+        var choice = VariantTable.Resolve(VariantTable.Get(kind), selection);
+
+        Assert.Equal(expectedId, choice.Id);
+        Assert.Equal(expectedFolder, choice.SourceFolder);
+        Assert.Equal(choiceId, selection.Get(kind));
+    }
+
+    [Fact]
+    public void ColourBlindReplacements_CanBeUsedInColourBlindMode()
+    {
+        foreach (var variant in VariantTable.All)
+        {
+            var replacementIds = variant.Choices.Select(choice => choice.ColourBlindReplacementId).OfType<string>();
+            Assert.All(replacementIds, id => Assert.Null(variant.Choices.Single(choice => choice.Id == id).ColourBlindReplacementId));
+        }
     }
 
     [Fact]

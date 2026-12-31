@@ -8,4 +8,8 @@ public sealed record CurrentState(
     InstalledUi InstalledUi,
     string? SettingsError,
     string? FontError,
-    string? IdentityError);
+    string? IdentityError)
+{
+    /// <summary>Choices whose files are not in the installed UI.</summary>
+    public IReadOnlySet<(VariantKind Kind, string ChoiceId)> MissingChoices { get; init; } = new HashSet<(VariantKind, string)>();
+}

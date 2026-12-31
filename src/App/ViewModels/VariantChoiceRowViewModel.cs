@@ -19,6 +19,19 @@ public sealed partial class VariantChoiceRowViewModel(
     private bool isSelected;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSelect), nameof(ShowsNotColourBlind))]
+    private bool isAvailable = true;
+
+    /// <summary>Colour-blind mode is on and has no version of this choice.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSelect), nameof(ShowsNotColourBlind))]
+    private bool isBlockedByColourBlindMode;
+
+    public bool CanSelect => this.IsAvailable && !this.IsBlockedByColourBlindMode;
+
+    public bool ShowsNotColourBlind => this.IsAvailable && this.IsBlockedByColourBlindMode;
+
+    [ObservableProperty]
     private Bitmap? thumbnail;
 
     [ObservableProperty]

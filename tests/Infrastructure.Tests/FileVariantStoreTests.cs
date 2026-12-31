@@ -148,6 +148,23 @@ public class FileVariantStoreTests
         Assert.All(files, file => Assert.Equal($"old {file}", ReadText(fileSystem, $"custom/{file}")));
     }
 
+    [Fact]
+    public async Task OlderUi_WithoutTheNewWindows_OnlyMissesTheirChoices()
+    {
+        var fileSystem = CreateUiWithBars("round");
+        fileSystem.AddFile("custom/float_target_window.xml", new MockFileData("old target"));
+        var store = CreateStore(fileSystem);
+        var target = VariantTable.Get(VariantKind.FloatingTarget);
+
+        Assert.True(store.IsAvailable("custom", FloatingBars, Square));
+        Assert.True(store.IsAvailable("custom", target, target.Default));
+        Assert.False(store.IsAvailable("custom", target, target.Choices.Single(c => c.Id == VariantTable.WIDE_TARGET_ID)));
+
+        // The square bars also change this window, but the old UI has no square version of it.
+        await store.ApplyAsync("custom", target, VariantTable.Resolve(target, new VariantSelection(FloatingBars: VariantTable.SQUARE_BARS_ID)), CancellationToken.None);
+        Assert.Equal("old target", ReadText(fileSystem, "custom/float_target_window.xml"));
+    }
+
     [RealPackageFact]
     public async Task EveryChoice_IsInTheUi_AndTheOriginalFilesComeBack()
     {
@@ -175,6 +192,42 @@ public class FileVariantStoreTests
         }
 
         Assert.All(originals, original => Assert.Equal(original.Value, fileSystem.File.ReadAllBytes($"custom/{original.Key}")));
+    }
+
+    [RealPackageFact]
+    public async Task ColourBlindMode_ChangesEveryPictureItHas_AndTheOriginalsComeBack()
+    {
+        const string FOLDER = "Options/Colorblind";
+        var package = RealPackageLocator.ResolvePath();
+        var pictures = Directory.GetFiles(Path.Combine(package, FOLDER), "*.tga", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(Path.Combine(package, FOLDER), file)).ToArray();
+        var fileSystem = new MockFileSystem();
+        foreach (var file in VariantTable.All.SelectMany(variant => variant.TargetFiles))
+        {
+            fileSystem.AddFile($"custom/{file}", new MockFileData($"old {file}"));
+        }
+
+        foreach (var file in pictures)
+        {
+            fileSystem.AddFile($"custom/{FOLDER}/{file}", new MockFileData($"colour-blind {file}"));
+        }
+
+        var store = CreateStore(fileSystem);
+        var variants = VariantTable.All.Where(variant => variant.Kind == VariantKind.ColourBlind
+            || variant.Choices.Any(choice => choice.ColourBlindFolder is not null)).ToArray();
+        async Task ApplyAsync(string mode)
+        {
+            foreach (var variant in variants)
+            {
+                await store.ApplyAsync("custom", variant, VariantTable.Resolve(variant, new VariantSelection(ColourBlind: mode)), CancellationToken.None);
+            }
+        }
+
+        await ApplyAsync(VariantTable.COLOUR_BLIND_ON_ID);
+        Assert.All(pictures, file => Assert.Equal($"colour-blind {file}", ReadText(fileSystem, $"custom/{file}")));
+
+        await ApplyAsync(VariantChoice.DEFAULT_ID);
+        Assert.All(pictures, file => Assert.Equal($"old {file}", ReadText(fileSystem, $"custom/{file}")));
     }
 
     private static FileVariantStore CreateStore(MockFileSystem fileSystem) => new(fileSystem, new FolderBackupStore(fileSystem));

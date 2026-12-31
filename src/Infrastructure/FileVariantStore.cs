@@ -6,6 +6,9 @@ namespace TokaZerkUIConfig.Infrastructure;
 
 public sealed class FileVariantStore(IFileSystem fileSystem, IBackupStore backupStore) : IVariantStore
 {
+    public bool IsAvailable(string customPath, Variant variant, VariantChoice choice) =>
+        choice.Id == VariantChoice.DEFAULT_ID || choice.SourceFolder is null || this.HasFiles(customPath, variant, choice.SourceFolder);
+
     public async Task ApplyAsync(string customPath, Variant variant, VariantChoice choice, CancellationToken ct)
     {
         if (choice.SourceFolder is null)
@@ -15,10 +18,10 @@ public sealed class FileVariantStore(IFileSystem fileSystem, IBackupStore backup
         }
 
         var sourceFolder = fileSystem.Path.Combine(customPath, choice.SourceFolder);
-        if (variant.TargetFiles.Any(file => !fileSystem.File.Exists(fileSystem.Path.Combine(sourceFolder, file))))
+        if (!this.HasFiles(customPath, variant, choice.SourceFolder))
         {
-            // An older UI without this folder already has its own default.
-            if (choice == variant.Default)
+            // An older UI without this folder already has its own default, also beside the square bars.
+            if (choice.Id == VariantChoice.DEFAULT_ID)
             {
                 await this.RestoreOriginalsAsync(customPath, variant, ct).ConfigureAwait(false);
                 return;
@@ -38,6 +41,9 @@ public sealed class FileVariantStore(IFileSystem fileSystem, IBackupStore backup
             fileSystem.File.Copy(fileSystem.Path.Combine(sourceFolder, file), fileSystem.Path.Combine(customPath, file), overwrite: true);
         }
     }
+
+    private bool HasFiles(string customPath, Variant variant, string sourceFolder) =>
+        variant.TargetFiles.All(file => fileSystem.File.Exists(fileSystem.Path.Combine(customPath, sourceFolder, file)));
 
     private async Task RestoreOriginalsAsync(string customPath, Variant variant, CancellationToken ct)
     {

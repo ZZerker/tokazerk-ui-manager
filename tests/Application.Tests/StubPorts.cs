@@ -25,6 +25,10 @@ internal sealed class StubFontDefinitionStore : IFontDefinitionStore
 internal sealed class StubVariantStore : IVariantStore
 {
     public List<(Variant Variant, VariantChoice Choice)> Applied { get; } = [];
+    public HashSet<string> MissingFolders { get; } = [];
+
+    public bool IsAvailable(string customPath, Variant variant, VariantChoice choice) =>
+        choice.SourceFolder is null || !this.MissingFolders.Contains(choice.SourceFolder);
 
     public Task ApplyAsync(string customPath, Variant variant, VariantChoice choice, CancellationToken ct)
     {

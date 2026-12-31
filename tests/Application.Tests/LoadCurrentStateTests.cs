@@ -15,7 +15,7 @@ public class LoadCurrentStateTests
         var settingsRepository = new StubSettingsRepository { Stored = persistedSettings };
         var fontStore = new StubFontDefinitionStore { ThrowNotFoundOnRead = true };
         var installedUiReader = new StubInstalledUiReader();
-        var useCase = new LoadCurrentState(settingsRepository, fontStore, installedUiReader);
+        var useCase = new LoadCurrentState(settingsRepository, fontStore, installedUiReader, new StubVariantStore());
 
         var state = await useCase.ExecuteAsync("custom", CancellationToken.None);
 
@@ -34,7 +34,7 @@ public class LoadCurrentStateTests
         var settingsRepository = new StubSettingsRepository { LoadException = new IOException("Settings unavailable") };
         var fontStore = new StubFontDefinitionStore();
         var installedUiReader = new StubInstalledUiReader();
-        var useCase = new LoadCurrentState(settingsRepository, fontStore, installedUiReader);
+        var useCase = new LoadCurrentState(settingsRepository, fontStore, installedUiReader, new StubVariantStore());
 
         var state = await useCase.ExecuteAsync("custom", CancellationToken.None);
 
@@ -54,7 +54,7 @@ public class LoadCurrentStateTests
         {
             InstalledUi = new InstalledUi(InstalledUiKind.Other, null)
         };
-        var useCase = new LoadCurrentState(settingsRepository, fontStore, installedUiReader);
+        var useCase = new LoadCurrentState(settingsRepository, fontStore, installedUiReader, new StubVariantStore());
 
         var state = await useCase.ExecuteAsync("custom", CancellationToken.None);
 
@@ -63,5 +63,17 @@ public class LoadCurrentStateTests
         Assert.Null(state.FontsInXml);
         Assert.Null(state.SettingsError);
         Assert.Null(state.FontError);
+    }
+
+    [Fact]
+    public async Task ChoicesWithoutFilesInTheInstalledUiAreListedAsMissing()
+    {
+        var variantStore = new StubVariantStore();
+        variantStore.MissingFolders.Add("Options/GroupHelper/Inverted");
+        var useCase = new LoadCurrentState(new StubSettingsRepository(), new StubFontDefinitionStore(), new StubInstalledUiReader(), variantStore);
+
+        var state = await useCase.ExecuteAsync("custom", CancellationToken.None);
+
+        Assert.Equal([(VariantKind.GroupHelper, VariantTable.INVERTED_HELPER_ID)], state.MissingChoices);
     }
 }

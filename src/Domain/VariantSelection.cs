@@ -28,12 +28,18 @@ public sealed record VariantSelection(
     string Clock = VariantChoice.DEFAULT_ID,
     string Money = VariantChoice.DEFAULT_ID,
     string GroupWindow = VariantChoice.DEFAULT_ID,
-    string GroupHelper = VariantChoice.DEFAULT_ID)
+    string GroupHelper = VariantChoice.DEFAULT_ID,
+    string HealthColour = VariantChoice.DEFAULT_ID,
+    string PowerColour = VariantChoice.DEFAULT_ID,
+    string EnduranceColour = VariantChoice.DEFAULT_ID,
+    string TargetColour = VariantChoice.DEFAULT_ID,
+    string ColourBlind = VariantChoice.DEFAULT_ID)
 {
     public VariantSelection For(ServerKind server) => this with { WarMap = VariantTable.WarMapFor(server) };
 
     public string Get(VariantKind kind) => kind switch
     {
+        VariantKind.ColourBlind => this.ColourBlind,
         VariantKind.TargetWindow => this.TargetWindow,
         VariantKind.FloatingBars => this.FloatingBars,
         VariantKind.Summary => this.Summary,
@@ -48,6 +54,10 @@ public sealed record VariantSelection(
         VariantKind.PetWindow => this.PetWindow,
         VariantKind.MiniStats => this.MiniStats,
         VariantKind.FloatingBarSize => this.FloatingBarSize,
+        VariantKind.HealthColour => this.HealthColour,
+        VariantKind.PowerColour => this.PowerColour,
+        VariantKind.EnduranceColour => this.EnduranceColour,
+        VariantKind.TargetColour => this.TargetColour,
         VariantKind.ExperienceBars => this.ExperienceBars,
         VariantKind.Compass => this.Compass,
         VariantKind.Concentration => this.Concentration,
@@ -65,6 +75,7 @@ public sealed record VariantSelection(
 
     public VariantSelection With(VariantKind kind, string choiceId) => kind switch
     {
+        VariantKind.ColourBlind => this with { ColourBlind = choiceId },
         VariantKind.TargetWindow => this with { TargetWindow = choiceId },
         VariantKind.FloatingBars => this with { FloatingBars = choiceId },
         VariantKind.Summary => this with { Summary = choiceId },
@@ -79,6 +90,10 @@ public sealed record VariantSelection(
         VariantKind.PetWindow => this with { PetWindow = choiceId },
         VariantKind.MiniStats => this with { MiniStats = choiceId },
         VariantKind.FloatingBarSize => this with { FloatingBarSize = choiceId },
+        VariantKind.HealthColour => this with { HealthColour = choiceId },
+        VariantKind.PowerColour => this with { PowerColour = choiceId },
+        VariantKind.EnduranceColour => this with { EnduranceColour = choiceId },
+        VariantKind.TargetColour => this with { TargetColour = choiceId },
         VariantKind.ExperienceBars => this with { ExperienceBars = choiceId },
         VariantKind.Compass => this with { Compass = choiceId },
         VariantKind.Concentration => this with { Concentration = choiceId },
