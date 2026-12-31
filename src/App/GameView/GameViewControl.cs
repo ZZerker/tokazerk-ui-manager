@@ -802,6 +802,7 @@ public sealed partial class GameViewControl : UserControl
             var texts = TextsFor(entry);
             this.ctx.Reference = values.With(texts, null, texts).With(this.values);
             (o.Look, o.MenuLook) = (entry.Look, this.menuOwner?.Look ?? new WindowLook());
+            o.ChatWindowAlpha = entry.Looks.FirstOrDefault()?.WindowAlpha ?? 100;
             (o.ChatInput, o.ChatLines) = (entry.Input, entry.Lines);
             (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) =
                 (entry.ActiveTab ?? (GameWindowStack.IsCustom(def.Id) ? "" : null), false, false, false, true);
@@ -816,6 +817,7 @@ public sealed partial class GameViewControl : UserControl
             (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) = was;
             (o.Hovered, o.MouseDown) = (null, false);
             (o.Look, o.ChatInput, o.ChatLines) = (null, true, Array.Empty<string>());
+            o.ChatWindowAlpha = null;
             this.ctx.Reference = values;
         }
     }
