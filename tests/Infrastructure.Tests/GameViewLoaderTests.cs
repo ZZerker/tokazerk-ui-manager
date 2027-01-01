@@ -131,6 +131,23 @@ public class GameViewLoaderTests
         Assert.Equal(pages.Count, pages.Select(page => Convert.ToHexString(page.Png)).Distinct().Count());
     }
 
+    [RealPackageTheory]
+    [InlineData("new_group_window")]
+    [InlineData("custom4_window")]
+    [InlineData("custom10_window")]
+    public async Task LoadAsync_Group_ShowsEveryStatusSymbolOnce(string windowId)
+    {
+        using var context = await this.LoadAsync(new VariantSelection());
+        using var rendered = WindowRenderer.Render(context, Find(context, windowId));
+
+        var shown = rendered.Elements
+            .Where(element => element.Visible && (element.Def.Element("AdapterName")?.Value.StartsWith("group_status", StringComparison.Ordinal) ?? false))
+            .Select(element => element.Def.Element("TemplateName")!.Value.Split('_')[^1])
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["diz", "mez", "ns", "psn", "root", "stun"], shown);
+    }
+
     [RealPackageFact]
     public async Task EveryWindowOption_BelongsToAWindowOfTheGameView()
     {
