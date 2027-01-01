@@ -86,6 +86,18 @@ public static class VariantTable
     public const string TARGET_HELPER_ID = "target";
     public const string COLORBLIND_HELPER_ID = "colorblind";
     public const string INVERTED_HELPER_ID = "inverted";
+    public const string STATUS_HELPER_ID = "status";
+    public const string LARGE_HELPER_ID = "large";
+    public const string INVERTED_LARGE_HELPER_ID = "large_inverted";
+    public const string SMALL_HELPER_ID = "small";
+    public const string INVERTED_SMALL_HELPER_ID = "small_inverted";
+    public const string STATUS_LARGE_HELPER_ID = "large_status";
+    public const string STATUS_INVERTED_LARGE_HELPER_ID = "large_inverted_status";
+    public const string STATUS_SMALL_HELPER_ID = "small_status";
+    public const string STATUS_INVERTED_SMALL_HELPER_ID = "small_inverted_status";
+    public const string STATUS_HEALER_GROUP_ID = "healer_status";
+    public const string STATUS_COLUMNS_GROUP_ID = "columns_status";
+    public const string STATUS_ROWS_GROUP_ID = "rows_status";
     public const string INVERTED_LIST_GROUP_ID = "list_inverted";
     public const string HEALER_GROUP_ID = "healer";
     public const string INVERTED_HEALER_GROUP_ID = "healer_inverted";
@@ -171,7 +183,19 @@ public static class VariantTable
                 "healer",
                 "healer_buffs",
                 "healer_colorblind",
+                "healer_large",
+                "healer_large_endurance",
+                "healer_large_inverted",
+                "healer_small",
+                "healer_small_endurance",
+                "healer_small_inverted",
                 "healer_target",
+                "htile_large_base",
+                "htile_large_top",
+                "htile_large_topinv",
+                "htile_small_base",
+                "htile_small_top",
+                "htile_small_topinv",
                 "health",
                 "minigroup",
                 "minigroup_mirrored",
@@ -182,16 +206,20 @@ public static class VariantTable
                 "round_group_slim_inverted",
                 "round_group_tile",
                 "round_group_tile_inverted",
+                "round_gtile_missing",
                 "round_pet_health",
                 "round_tab_endurance",
                 "round_tab_health",
                 "round_tile_endurance",
                 "round_tile_health",
                 "round_tile_health_inverted",
+                "round_tile_missing",
                 "square_group_health_inverted",
                 "square_group_slim_inverted",
                 "square_group_tile_inverted",
-                "square_tile_health_inverted"),
+                "square_gtile_missing",
+                "square_tile_health_inverted",
+                "square_tile_missing"),
             [
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Off", null),
                 new VariantChoice(COLOUR_BLIND_ON_ID, "On", COLOUR_BLIND_FOLDER),
@@ -362,6 +390,9 @@ public static class VariantTable
                 new VariantChoice(INVERTED_COLUMNS_GROUP_ID, "Two columns, inverted", "Options/GroupWindow/Columns/Inverted", "Options/GroupWindow/Columns/Inverted/square"),
                 new VariantChoice(INVERTED_ROWS_GROUP_ID, "Two rows, inverted", "Options/GroupWindow/Rows/Inverted", "Options/GroupWindow/Rows/Inverted/square"),
                 new VariantChoice(INVERTED_SLIM_GROUP_ID, "Slim list, inverted", "Options/GroupWindow/Slim/Inverted", "Options/GroupWindow/Slim/Inverted/square"),
+                new VariantChoice(STATUS_HEALER_GROUP_ID, "Healer (3 x 3), status colours", "Options/GroupWindow/Healer/Status", "Options/GroupWindow/Healer/Status/square"),
+                new VariantChoice(STATUS_COLUMNS_GROUP_ID, "Two columns, status colours", "Options/GroupWindow/Columns/Status", "Options/GroupWindow/Columns/Status/square"),
+                new VariantChoice(STATUS_ROWS_GROUP_ID, "Two rows, status colours", "Options/GroupWindow/Rows/Status", "Options/GroupWindow/Rows/Status/square"),
             ]),
         new Variant(
             VariantKind.GroupBuffs,
@@ -380,6 +411,7 @@ public static class VariantTable
             [
                 new VariantChoice(VariantChoice.DEFAULT_ID, "Normal", null, SQUARE_BARS_FOLDER),
                 new VariantChoice(INVERTED_HELPER_ID, "Inverted", "Options/GroupHelper/Inverted", "Options/GroupHelper/Inverted/square"),
+                new VariantChoice(STATUS_HELPER_ID, "Status colours", "Options/GroupHelper/Status", "Options/GroupHelper/Status/square"),
             ]),
         new Variant(
             VariantKind.HealersHelper,
@@ -391,6 +423,15 @@ public static class VariantTable
                 new VariantChoice(WIDE_HELPER_ID, "Wide tiles", "Options/HealersHelper/Wide"),
                 new VariantChoice(BUFFS_HELPER_ID, "With buffs", "Options/HealersHelper/Buffs"),
                 new VariantChoice(TARGET_HELPER_ID, "Target in the middle", "Options/HealersHelper/Target"),
+                new VariantChoice(LARGE_HELPER_ID, "Large tiles with bars", "Options/HealersHelper/Large"),
+                new VariantChoice(INVERTED_LARGE_HELPER_ID, "Large tiles with bars, inverted", "Options/HealersHelper/Large/Inverted"),
+                new VariantChoice(SMALL_HELPER_ID, "Small tiles with bars", "Options/HealersHelper/Small"),
+                new VariantChoice(INVERTED_SMALL_HELPER_ID, "Small tiles with bars, inverted", "Options/HealersHelper/Small/Inverted"),
+                new VariantChoice(STATUS_LARGE_HELPER_ID, "Large tiles with bars, status colours", "Options/HealersHelper/Large/Status"),
+                new VariantChoice(STATUS_INVERTED_LARGE_HELPER_ID, "Large tiles with bars, inverted, status colours", "Options/HealersHelper/Large/Status/Inverted"),
+                new VariantChoice(STATUS_SMALL_HELPER_ID, "Small tiles with bars, status colours", "Options/HealersHelper/Small/Status"),
+                new VariantChoice(STATUS_INVERTED_SMALL_HELPER_ID, "Small tiles with bars, inverted, status colours", "Options/HealersHelper/Small/Status/Inverted"),
+                new VariantChoice(STATUS_HELPER_ID, "Status colours", "Options/HealersHelper/Status"),
                 new VariantChoice(COLORBLIND_HELPER_ID, "Colour-blind", "Options/HealersHelper/Colorblind"),
             ]),
         new Variant(

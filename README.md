@@ -60,10 +60,10 @@ The tool marks our own choice with "TokaZerk (standard)". Choices that your inst
 | Summary window | Normal, compact or wide, each with a blue or purple target bar |
 | New Summary window | Normal or HUD |
 | Performance meter | Normal or signal bars |
-| Floating group | List, healer (3 x 3 tiles with yourself in the middle), two columns, two rows or a slim list. Each also inverted: only the missing health is red, a full bar is invisible |
+| Floating group | List, healer (3 x 3 tiles with yourself in the middle), two columns, two rows or a slim list. Each also inverted: only the missing health is red, a full bar is invisible. Healer, two columns and two rows also with status colours: bar and frame take the colour of mez, stun, root, disease, poison or nearsight |
 | Group buffs | Normal, wide (four members side by side), one row or one column |
-| Group Helper | Normal or inverted: only the missing health is red, a full bar is invisible |
-| Healers Helper | Normal, wide tiles, one row, with buffs, with your target in the middle, or with colours and patterns for colour-blind players |
+| Group Helper | Normal, inverted (only the missing health is red, a full bar is invisible) or with status colours: the health bar and the frame take the colour of mez, stun, root, disease, poison or nearsight |
+| Healers Helper | Normal, wide tiles, one row, with buffs, with your target in the middle, large or small tiles with power and endurance bars (also inverted: only the missing health is red, and each of them with status colours), with a frame in the colour of the status, or with colours and patterns for colour-blind players |
 | Mini group | Two columns, horizontal or one column. The two columns and the one column also mirrored for the right edge of the screen |
 | Floating target | With buttons (Face, Follow, Stick, Invite, Assist, Attack), compact or wide |
 | Pet window | Normal, small or wide |
